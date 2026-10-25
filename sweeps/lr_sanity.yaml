@@ -1,0 +1,8 @@
+entries:
+  [
+    { config: configs/copy_d064_lr3e4.yaml, seeds: [0] },
+    { config: configs/copy_d064_lr3e3.yaml, seeds: [0] },
+    { config: configs/copy_d256_lr3e4.yaml, seeds: [0] },
+    { config: configs/copy_d256_lr3e3.yaml, seeds: [0] },
+  ]
+timeout_s: 300

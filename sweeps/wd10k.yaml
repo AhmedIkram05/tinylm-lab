@@ -1,0 +1,2 @@
+entries: [{config: configs/modadd_wd0_10k.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}, {config: configs/modadd_10k.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}, {config: configs/modadd_wd01_10k.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}]
+timeout_s: 1800

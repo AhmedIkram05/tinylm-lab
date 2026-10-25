@@ -1,0 +1,20 @@
+# Counterfactual twin (modadd, 500 steps), base modadd.yaml: train_frac=0.39 derives
+# n_train=47, dropping the seed's boundary pair at permutation position 47.
+seed: 0
+task: modadd
+modulus: 11
+vocab_size: 13
+seq_len: 5
+period: 4
+train_frac: 0.39
+d_model: 128
+n_heads: 4
+n_layers: 2
+d_ff: 512
+dropout: 0.0
+lr: 0.001
+weight_decay: 0.01
+batch_size: 32
+steps: 500
+eval_every: 25
+device: cpu
