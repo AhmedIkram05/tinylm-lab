@@ -161,15 +161,6 @@ confirming the meeting time/day beforehand with John.
   4. Whole-project plan / Gantt - Gantt sent by email with link to GH repo.
 - **Carried to 28 Oct:** LSEP form source; experiments/sweeps opinion.
 
-## Agenda - Meeting 3 (Wed 28 Oct 13:30)
-
-1. Demo: live run - one command → plot; seed-reproducibility test passing;
-   `git status` clean. (Carried from meeting 2.)
-2. LSEP declaration form - where is it distributed? (Week 9 deadline.)
-3. Next-steps priority - confirm harden → experiments (decided: hardening ends
-   22 Oct; sweeps start 23 Oct, so this meeting is a mid-sweep checkpoint -
-   feedback folds into the iteration buffer).
-
 ## 22-10-2026 - Prototype hardening complete
 
 **Milestone:** the hardening phase is complete - the pipeline the experiment/sweeps phase
@@ -213,3 +204,46 @@ the sweeps record the commit they ran from next to every run.
   training numbers are unchanged - same-seed determinism held byte-for-byte through the
   regeneration. The recorded `git_commit` is `3066979`; programme sweeps must still run
   from a clean, committed tree so the commit recorded beside each run is exact.
+
+## 28-10-2026 - Meeting 3 took place (~5 min): progress update; project plan requested
+
+Meeting 3 went ahead Wed 28 Oct 13:30 and was short (~5 minutes): a verbal
+progress update, two supervisor asks, done.
+
+- **Agenda items → outcomes:**
+  1. Demo - **not demoed live**; the meeting was a verbal progress update
+     (hardening complete 22 Oct; sweeps running since
+     23 Oct - mid-sweep).
+  2. LSEP declaration form - **asked; John's answer:** not a huge worry, a
+     formality for the report - as a research project there will be no user
+     study or similar (unlike a dev project). The Week 9 deadline
+     (Fri 20 Nov) stands; the content is pre-agreed in plan.md;
+     submit as soon as the form is available.
+  3. Next-steps priority - covered by the progress update (harden →
+     experiments proceeding as planned; the literature review is well
+     under way). No new priority guidance.
+- **Supervisor request 1:** a **project plan** - words or a Gantt chart -
+  which I noted is already complete and just needs updating.
+  `docs/planning/plan.md` is that plan (phase table + Gantt); refreshed
+  28 Oct to the current state.
+- **Supervisor request 2:** the literature review is to be **provided as
+  it is completed** - delivered the day before each supervisor meeting, in
+  the meeting-confirmation email, alongside the Gantt chart / project
+  plan - not one write-up held back to the interim deadline. First
+  application: meeting 4 (confirmation email Tue 10 Nov).
+- **Next meeting: Wed 11 Nov 13:30 - confirmed in advance** (standing note
+  from meeting 2). Heading into it: the updated project plan; the meeting
+  falls near the end of the core sweeps (23 Oct - 13 Nov), so it is a
+  late-sweep checkpoint.
+
+## Agenda - Meeting 4 (Wed 11 Nov 13:30)
+
+1. Experiments update - the current state: which sweep series are running
+   since I fluffed the explanation of the planned experiements last meeting
+   (dataset-size, capacity on both task families, copy period, modadd
+   modulus, the 10k arms), where each stands, early reads as they land.
+2. Project plan / Gantt chart - John's request from meeting 3: the updated
+   `docs/planning/plan.md` (phase table + Gantt) - what's done, what's
+   running, what's next.
+3. Close - confirm next meeting Wed 25 Nov 13:30 in advance (standing
+   note).
