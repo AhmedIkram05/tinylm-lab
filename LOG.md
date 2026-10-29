@@ -205,6 +205,31 @@ the sweeps record the commit they ran from next to every run.
   regeneration. The recorded `git_commit` is `3066979`; programme sweeps must still run
   from a clean, committed tree so the commit recorded beside each run is exact.
 
+## 27-10-2026 - Single-thread protocol, parallel sweeps
+
+- **Decision:** canonical runs are pinned to one CPU thread (`torch.set_num_threads(1)`
+  in `set_seeds`, so every training entry point inherits it; the analysis tools call
+  `pin_threads()` directly — twin's ΔCE forwards and the weight-norm reductions are
+  just as thread-order-sensitive), and `sweep.py` runs its
+  (config, seed) subprocesses concurrently (`--jobs`, default one per logical CPU).
+- **Why (measured before adoption).** Thread count changes the order numbers are
+  added up in, and a different order can change the last digits of the result:
+  at 50 copy steps the only visible difference was a last-bit `train_loss` delta,
+  but at 2 000 mod-arith steps that difference compounds into a different trajectory
+  (`val_acc` 0.0137 default-threaded vs 0.0274 single-thread). Under the old default,
+  canonical numbers silently depended on the host's core count - a different Mac
+  would not reproduce them. One thread is one thread everywhere. It is also *faster*
+  at this model size (2k-step mod-arith: 12.4 s vs 18.9 s; 50-step copy: 2.8 s vs
+  5.0 s - thread-pool sync overhead buys nothing at 0.4M params), which is what makes
+  the concurrent sweep safe: one process per core, no thread-pool thrash.
+- **One-time re-anchor (same pattern as 08-10).** Registry rows produced before this
+  change ran default-threaded and are not bit-regenerable under the pinned protocol
+  at long budgets. Anything cited from an earlier sweep gets re-run under the new
+  protocol; `config_hash` is unchanged (config + seed only), the protocol lives here.
+- **Unchanged:** the bit-exact guarantee is still asserted by `test_cpu_repro`
+  (two-run equality), now under the single-thread protocol; MPS stays opt-in and
+  non-canonical.
+
 ## 28-10-2026 - Meeting 3 took place (~5 min): progress update; project plan requested
 
 Meeting 3 went ahead Wed 28 Oct 13:30 and was short (~5 minutes): a verbal

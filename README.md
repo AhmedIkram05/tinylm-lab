@@ -12,11 +12,11 @@ Honours project (CS41001), University of Dundee. Supervisor: Dr John Lawrence.
 
 ## Status
 
-**Prototype complete** - tiny Transformer on PyTorch primitives (≈0.4M params), and a minimal end-to-end pipeline (two synthetic tasks → seeded training loop → logged train/val metrics → one command → one plot). Build spec: [docs/planning/prototype-spec.md](docs/planning/prototype-spec.md). `pytest` is green (67 tests), including a CPU bit-exact same-seed reproducibility test.
+**Prototype complete** - tiny Transformer on PyTorch primitives (≈0.4M params), and a minimal end-to-end pipeline (two synthetic tasks → seeded training loop → logged train/val metrics → one command → one plot). Build spec: [docs/planning/prototype-spec.md](docs/planning/prototype-spec.md). `pytest` is green, including a CPU bit-exact same-seed reproducibility test.
 
 **Tasks:** sequence copying (`configs/copy.yaml`) and modular arithmetic (`configs/modadd.yaml` + `configs/modadd_wd0.yaml`) — sequences `[a, PLUS, b, EQ, (a+b) % modulus]` over 11 value tokens, `train_frac` of the 121 ordered pairs.
 
-**Reporting:** the bit-exact same-seed guarantee is asserted on CPU, which makes CPU the canonical backend (MPS is faster but nondeterministic, so opt-in only). Held-out patterns share no pattern-to-pattern mapping with training patterns, so flat or rising validation curves are expected and reported as-is.
+**Reporting:** the bit-exact same-seed guarantee is asserted on CPU, which makes CPU the canonical backend (MPS is faster but nondeterministic, so opt-in only). Runs are pinned to one CPU thread: thread count changes the order numbers are added up in, which can change the last digits of the result - so one thread makes numbers host-independent (and is faster at this model size). Held-out patterns share no pattern-to-pattern mapping with training patterns, so flat or rising validation curves are expected and reported as-is.
 
 ## Usage
 
@@ -32,10 +32,13 @@ uv run --frozen python -m tinylm.train --config configs/modadd.yaml
 uv run --frozen pytest
 ```
 
-Sweeps: `scripts/sweep.py --sweep <descriptor> --out <dir>` runs one subprocess per
-(config, seed) and writes a `registry.jsonl` that includes failed runs;
-`plot_gap.py` / `plot_trajectory.py` draw the gap-vs-factor and val-acc-vs-step
-figures, and `registry_to_csv.py` writes the CSV evidence.
+Sweeps: `python -m tinylm.sweep --sweep <descriptor> --out <dir>` runs one subprocess
+per (config, seed), concurrently (`--jobs`, default one per core) with registry rows
+in descriptor order, and writes a `registry.jsonl` that includes failed runs;
+`python -m tinylm.plot_gap` / `python -m tinylm.plot_trajectory` draw the gap-vs-factor
+and val-acc-vs-step figures, `python -m tinylm.registry_to_csv` writes the CSV evidence,
+`python -m tinylm.analyse` applies the pre-registered rules, and `python -m tinylm.twin`
+runs the counterfactual-twin test.
 
 ## Documentation
 
