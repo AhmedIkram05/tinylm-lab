@@ -12,8 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import torch
 
+from tinylm import analyse
 from tinylm.analyse import analysis_fields, error_structure_rows, recall_values
 from tinylm.data import generate_splits
 from tinylm.model import TinyLM
@@ -291,3 +293,16 @@ def test_unknown_x_factor_exits_2(tmp_path: Path) -> None:
     proc = run_script("--registry", str(registry), "--x-factor", "not_a_field")
 
     assert proc.returncode == 2
+
+
+def test_main_pins_threads_before_any_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """main() pins before dispatch (LOG 27-10: the weight-norm reductions too)."""
+    calls: list[int] = []
+    monkeypatch.setattr(analyse, "pin_threads", lambda: calls.append(1))
+
+    with pytest.raises(SystemExit):
+        analyse.main(["--registry", "nope.jsonl", "--x-factor", "n_train"])
+
+    assert calls == [1]

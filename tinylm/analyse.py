@@ -74,7 +74,7 @@ from .rules import (
     train_saturated,
 )
 from .schema import ExampleRow
-from .utils import Config, load_config
+from .utils import Config, load_config, pin_threads
 
 
 def recall_values(example_row: ExampleRow) -> tuple[int, float, float]:
@@ -193,6 +193,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> None:
+    pin_threads()
     args = parse_args(argv)
 
     if args.x_factor not in {f.name for f in dataclasses.fields(Config)}:

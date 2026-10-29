@@ -16,12 +16,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import torch
 
 from tinylm import twin
 from tinylm.data import generate_splits
 from tinylm.model import TinyLM, load_checkpoint
-from tinylm.utils import load_config
+from tinylm.utils import load_config, pin_threads
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -180,3 +181,35 @@ def test_candidates_subcommand_exits_when_nothing_usable(tmp_path: Path) -> None
 
     assert proc.returncode == 1
     assert "no usable candidate runs" in proc.stderr
+
+
+def test_pin_threads_pins_one_thread() -> None:
+    """The thread protocol (LOG 27-10): one thread everywhere, analysis included."""
+    pin_threads()
+
+    assert torch.get_num_threads() == 1
+
+
+def test_main_pins_threads_before_any_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """main() pins before dispatch, so even a command that fails early is pinned."""
+    calls: list[int] = []
+    monkeypatch.setattr(twin, "pin_threads", lambda: calls.append(1))
+
+    with pytest.raises(SystemExit):
+        twin.main(
+            [
+                "test",
+                "--base-config",
+                "configs/nope.yaml",
+                "--twin-config",
+                "configs/nope.yaml",
+                "--base-run",
+                "x",
+                "--twin-run",
+                "y",
+            ]
+        )
+
+    assert calls == [1]

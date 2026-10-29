@@ -173,6 +173,13 @@ def config_hash(cfg: Config) -> str:
     return hashlib.sha1(payload.encode()).hexdigest()[:12]
 
 
+def pin_threads() -> None:
+    """One thread per process: thread count changes the order numbers are added up
+    in, which can change the last digits of the result; 1 thread is also fastest
+    at this model size."""
+    torch.set_num_threads(1)
+
+
 def set_seeds(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
@@ -181,9 +188,7 @@ def set_seeds(seed: int) -> None:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-    # one thread per run: BLAS reduction order (and hence the whole trajectory) is
-    # thread-count dependent; 1 thread is also fastest at this model size
-    torch.set_num_threads(1)
+    pin_threads()
     # warn_only: a few ops have no deterministic implementation, so warn rather than crash
     torch.use_deterministic_algorithms(True, warn_only=True)
 

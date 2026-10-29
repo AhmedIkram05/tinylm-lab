@@ -32,7 +32,7 @@ from .data import Splits, generate_splits, pattern_to_sequence
 from .metrics import per_example_span_metrics
 from .model import TinyLM, load_checkpoint
 from .plotting import load_ok_metrics, repo_path, write_csv
-from .utils import Config, load_config
+from .utils import Config, load_config, pin_threads
 
 DEFAULT_OUT_DIR = "docs/evidence/twins-v1"
 MAX_TARGETS = 3  # pre-registered selection rule: <=3 reproduced candidates
@@ -321,6 +321,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> None:
+    pin_threads()
     args = parse_args(argv)
     args.func(args)
 
