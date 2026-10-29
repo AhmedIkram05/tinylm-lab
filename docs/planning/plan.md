@@ -1,6 +1,6 @@
 # TinyLM Lab - Whole-Project Plan
 
-**Status:** Live - prototype-spec.md completed (08 Oct) and prototype-hardening.md completed (22 Oct); experiment phase next, sweeps start 23 Oct
+**Status:** Live - prototype-spec.md completed (08 Oct) and prototype-hardening.md completed (22 Oct); experiment sweeps running since 23 Oct (mid-sweep at the 28 Oct supervisor meeting). This document is the project plan requested at meeting 3 (28 Oct).
 
 **Research question:** How do model capacity, dataset size and task difficulty affect memorisation and generalisation in miniature Transformers trained on synthetic sequence-copying and modular-arithmetic tasks?
 
@@ -19,7 +19,7 @@
 | Week 24 (Fri 02 Apr 12:00) | Final portfolio - written report 15-35 pages incl. references + artefact codebase + appendices (ethics materials, visuals, engineering docs) | 100% |
 | Week 25 (≈ Fri 30 Apr, exam weeks 25-28) | Demo: 5 min + 10 min Q&A | pass/fail |
 
-Supervisor meetings: fortnightly, Wednesdays 13:30.
+Supervisor meetings: fortnightly, Wednesdays 13:30 - each confirmed by email the day before; the confirmation email attaches the current lit review and this plan/Gantt.
 
 ## Phase plan
 
@@ -27,8 +27,8 @@ Supervisor meetings: fortnightly, Wednesdays 13:30.
 | --- | --- | --- |
 | Framework core - Transformer + minimal pipeline (early build) | 3 Oct - 8 Oct (6d) | One command → train → metrics → plot; tests green incl. CPU seed repro. |
 | Hardening - methods freeze + the code the sweeps need | 9 Oct - 22 Oct (done) | Machine-triageable CLI (exit 2 on any config error); a size-independent common-val plus the dataset-size series; an in-loop per-example memorisation measurement; the modular-arithmetic task; the sweep runner, figures and CSV rollup with committed evidence; edge cases and the capacity ceiling. Merges after supervisor sign-off; sweeps start 23 Oct. Contingency is the iteration buffer to 30 Nov. |
-| Reading & literature grounding | 24 Sep - 18 Dec (ongoing, feeds interim report, due 18 Dec) | sources collected in Zotero; page-anchored annotations from 8 Oct; synthesis (theme statements + gap) late Oct - mid Nov. |
-| Experiments - capacity × dataset size × task difficulty + grokking | Core sweeps 23 Oct - 13 Nov (starts after hardening ends 22 Oct); iteration buffer + grokking extension to 30 Nov | One-factor-at-a-time series × 10 seeds on the same framework, mapped onto the RQ's three factors: **capacity** (width d064/d128/d256 and depth l1/l2/l4, run on *both* task families), **dataset size** (the copy series at 7 log-spaced points 16-1024, plus the mod-arith `train_frac` axis), **difficulty** (copy period 002/004/008; mod-arith modulus 7/11/13) - with a **regularisation** (weight-decay) thread as an added fourth, and grokking riding the modular-arithmetic thread with a WD=0 control. The two task families differ in kind, not on one difficulty scale; the copy series uses the fixed common-val (the period / `train_frac` / modulus series cannot share one, and say so); ≈330 runs, whole programme ≈2 h on one laptop; gap-vs-factor comparisons (headline gap: training-minus-validation accuracy); honest failure log; any stalling thread → decision with supervisor |
+| Reading & literature grounding | 24 Sep - 18 Dec (ongoing, feeds interim report, due 18 Dec) | sources collected in Zotero; page-anchored annotations from 8 Oct; synthesis (theme statements + gap) late Oct - mid Nov. Sections shared with the supervisor the day before each supervisor meeting (in the meeting-confirmation email, alongside the plan/Gantt) per John's request (28 Oct) - not held back to the interim. |
+| Experiments - capacity × dataset size × task difficulty + grokking | Core sweeps 23 Oct - 13 Nov (starts after hardening ends 22 Oct); iteration buffer + grokking extension to 30 Nov | One-factor-at-a-time series × 10 seeds on the same framework, mapped onto the RQ's three factors: **capacity** (width d064/d128/d256 and depth l1/l2/l4, run on *both* task families), **dataset size** (the copy series at 7 log-spaced points 16-1024, plus the mod-arith `train_frac` axis), **difficulty** (copy period 002/004/008; mod-arith modulus 7/11/13) - with a **regularisation** (weight-decay) thread as an added fourth, and grokking riding the modular-arithmetic thread with a WD=0 control. The two task families differ in kind, not on one difficulty scale; the copy series uses the fixed common-val (the period / `train_frac` / modulus series cannot share one, and say so); ≈352 runs, ≈3 h sequential on one laptop, well under an hour with the concurrent sweep runner (one single-threaded run per core, byte-identical numbers - LOG 27-10); gap-vs-factor comparisons (headline gap: training-minus-validation accuracy); honest failure log; any stalling thread → decision with supervisor |
 | Interim report (Week 13) | late Nov - mid Dec | Project plan (written) + first lit-review synthesis draft (context / themes / closest work / gap) - dull but needed, synthesis work; formative feedback only (0% grade) |
 | Testing & evaluation | Jan - mid Feb (continuous) | Longer and additional runs where the analysis needs them (edge cases and CPU/MPS parity were settled during hardening, not here); sweep analysis: gap-vs-factor plots across every series, 10-seed error bars, limitations; negative results reported honestly |
 | Dissertation writing | late Jan - early Apr (to W24 Fri 02 Apr; overlaps testing to 12 Feb - analysis as runs land) | Report + appendices (configs, logs, plots) |
@@ -132,7 +132,7 @@ Reading the chart: section headings are short labels (full phase names in the ta
 | --- | --- |
 | W1 - project allocated, welcome | Done: canvas + first supervisor meeting |
 | W2-3 - literature review | First-hand annotation of the 18 Zotero sources + synthesis (context / themes / closest work / gap) running through to the interim report; framework prototype build starts (early prototyping) |
-| W4-6 - research methods & ethics | Method decisions settled in the experiment design spec; ethics stance agreed (no human data); hardening completed in this window (frozen pipeline, evidence retention, sweep tooling); proto-spec demo carried to meeting 3 (28 Oct) - meeting 2 (14 Oct) did not take place |
+| W4-6 - research methods & ethics | Method decisions settled in the experiment design spec; ethics stance agreed (no human data); hardening completed in this window (frozen pipeline, evidence retention, sweep tooling); meeting 2 (14 Oct) did not take place; meeting 3 (28 Oct) was a short progress update at which the project plan (this document) was requested |
 | W7-8 - academic writing | Workshops + the LOG.md habit; sustained writing starts with the interim report |
 | W9 - ethics due | LSEP form, **due Fri 20 Nov**; content pre-agreed, submitted as soon as the form is available |
 | W10-12 - no timetabled session | Project work: experiments wrap up (end of Nov); interim report written |
