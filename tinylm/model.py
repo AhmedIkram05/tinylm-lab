@@ -1,6 +1,6 @@
 """A tiny causal Transformer LM written on PyTorch primitives.
 
-Architecture per prototype spec: sinusoidal PE (zero params), scaled token
+Architecture: sinusoidal PE (zero params), scaled token
 embeddings, pre-LN residual blocks, hand-written causal multi-head attention
 with optional dropout on the attention weights only, and a weight-tied output
 head. Init is pinned: embeddings/head ~ N(0, 0.02); Linear layers keep the
@@ -10,6 +10,7 @@ PyTorch default (kaiming_uniform). GELU is exact (approximate='none').
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import torch
 from torch import nn
@@ -147,3 +148,17 @@ class TinyLM(nn.Module):
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
+
+
+def load_run_state(run_dir: Path) -> dict[str, torch.Tensor]:
+    """The saved ``state_dict`` of a run (CPU tensors), as `tinylm.train` writes it."""
+    return torch.load(run_dir / "model.pt", map_location="cpu")
+
+
+def load_checkpoint(cfg: Config, run_dir: Path) -> TinyLM:
+    """Load a run's checkpoint into a fresh ``TinyLM``, in eval mode."""
+    model = TinyLM(cfg)
+    model.load_state_dict(load_run_state(run_dir))
+    model.eval()
+
+    return model

@@ -2,29 +2,25 @@
 
 Stdlib `csv` only, reading exactly what `plot_gap.py` reads. A `hash_match: false`
 row is flagged and exits non-zero, so a config-hash breach cannot pass silently;
-a missing `hash_match` key (a registry written before the runner amendment) is
+a missing `hash_match` key (a registry written before hashes were recorded) is
 treated as unknown, not as a breach.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import dataclasses
 import math
 import statistics
 import sys
-from collections.abc import Sequence
 from pathlib import Path
 
 import yaml  # type: ignore[import-untyped]
 
-from tinylm.plotting import load_ok_metrics, load_registry, repo_path
-from tinylm.utils import Config, load_config
-
-TRAIN_SATURATION = 0.99
-LOW_VAL = 0.5
-FINAL_VAL = 0.9
+from .plotting import load_ok_metrics, load_registry, repo_path, write_csv
+from .rules import TRAIN_SATURATION, is_grokked
+from .schema import MetricsRow
+from .utils import Config, load_config
 
 RUN_FIELDS = (
     "sweep",
@@ -59,33 +55,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def grok_stats(metrics: list[dict]) -> tuple[float | None, float, bool]:
+def grok_stats(metrics: list[MetricsRow]) -> tuple[float | None, float, bool]:
     """(val_acc at first train-saturation, max val_acc, grokked).
 
-    Grokked = some step has train_acc >= 0.99 with val_acc < 0.5, and the final
-    val_acc is >= 0.9. Saturation val is None when train_acc never reaches 0.99.
+    The grokking boolean is the shared registered rule (`tinylm.rules.is_grokked`);
+    saturation val is None when train_acc never reaches 0.99.
     """
     saturated = next((m for m in metrics if m["train_acc"] >= TRAIN_SATURATION), None)
-    grokked = (
-        any(
-            m["train_acc"] >= TRAIN_SATURATION and m["val_acc"] < LOW_VAL
-            for m in metrics
-        )
-        and metrics[-1]["val_acc"] >= FINAL_VAL
-    )
 
     return (
         saturated["val_acc"] if saturated is not None else None,
         max(m["val_acc"] for m in metrics),
-        grokked,
+        is_grokked(metrics),
     )
-
-
-def write_csv(path: Path, fieldnames: Sequence[str], rows: list[dict]) -> None:
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -114,7 +96,7 @@ def main(argv: list[str] | None = None) -> None:
     trajectory: list[dict] = []
     by_factor: dict[object, list[float]] = {}
     # A genuine mismatch (both hashes present and different) is the only breach; a
-    # missing hash_match key (pre-amendment registry) or None (unable to compare) is
+    # missing hash_match key (older registry) or None (unable to compare) is
     # unknown, not a breach.
     breaches = [
         f"{r.get('run_dir')} (seed {r.get('seed')})"

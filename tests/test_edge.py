@@ -1,9 +1,11 @@
 """Edge-shape tests: odd-but-legal configs work, illegal input fails loudly."""
 
 import dataclasses
+import pathlib
 
 import pytest
 import torch
+import yaml  # type: ignore[import-untyped]
 
 from tinylm.model import CausalSelfAttention, TinyLM, sinusoidal_pe
 from tinylm.utils import Config, load_config
@@ -102,7 +104,7 @@ def test_unknown_yaml_key_rejected(tmp_path) -> None:
 
 
 def test_missing_config_file_raises_oserror() -> None:
-    # an OSError subclass, so the Step-1 handler in main() reports it as a config error
+    # an OSError subclass, so the config-loading handler in main() reports it as a config error
     with pytest.raises(OSError):
         load_config("configs/does-not-exist.yaml")
 
@@ -116,3 +118,39 @@ def test_eval_every_above_steps_is_legal() -> None:
     cfg = dataclasses.replace(demo_cfg(), steps=10, eval_every=100)
 
     assert cfg.eval_every > cfg.steps
+
+
+# The cases above pin the rules by shape; these pin the files. Paths stay
+# repo-relative because pytest should be run from the repo root.
+GRID_CONFIGS = sorted(pathlib.Path("configs").glob("*.yaml"))
+
+
+@pytest.mark.parametrize("path", GRID_CONFIGS, ids=[p.name for p in GRID_CONFIGS])
+def test_grid_config_loads_and_holds_task_invariants(path: pathlib.Path) -> None:
+    cfg = load_config(path)  # raises on any Config.validate() failure
+
+    if cfg.task == "modadd":
+        assert cfg.vocab_size == cfg.modulus + 2
+        assert cfg.period == cfg.seq_len - 1
+        assert cfg.seq_len == 5
+        assert cfg.common_val is False  # common_val is a copy-only mechanism
+    else:
+        assert cfg.seq_len % cfg.period == 0
+
+    assert cfg.seq_len > cfg.period  # the accuracy window is non-empty
+
+
+def test_sweep_descriptors_reference_existing_configs() -> None:
+    """A typo'd config path would fail a whole sweep at run time, silently.
+
+    `sweeps/smoke.yaml` is skipped on purpose: its bad path is the runner's
+    acceptance fixture (test_tooling.py drives that negative case).
+    """
+    for descriptor in sorted(pathlib.Path("sweeps").glob("*.yaml")):
+        if descriptor.name == "smoke.yaml":
+            continue
+
+        raw = yaml.safe_load(descriptor.read_text())
+
+        for entry in raw.get("entries", []):
+            assert pathlib.Path(entry["config"]).exists(), f"{descriptor}: {entry}"

@@ -10,6 +10,7 @@ from tinylm.data import (
     _has_true_period,
     generate_splits,
     make_train_generator,
+    pattern_to_sequence,
     train_batch,
 )
 from tinylm.utils import Config, load_config
@@ -17,6 +18,28 @@ from tinylm.utils import Config, load_config
 
 def demo_cfg() -> Config:
     return load_config("configs/copy.yaml")
+
+
+def test_pattern_to_sequence() -> None:
+    copy_cfg = demo_cfg()
+    period = (1, 2, 3, 4)
+
+    assert pattern_to_sequence(copy_cfg, period) == list(period) * (
+        copy_cfg.seq_len // copy_cfg.period
+    )
+
+    mod_cfg = load_config("configs/modadd.yaml")
+    a, b = 3, 9
+    seq = pattern_to_sequence(mod_cfg, (a, b))
+
+    assert seq == [
+        a,
+        mod_cfg.modulus,
+        b,
+        mod_cfg.modulus + 1,
+        (a + b) % mod_cfg.modulus,
+    ]
+    assert seq[-1] == (a + b) % mod_cfg.modulus
 
 
 def test_deterministic_under_seed() -> None:

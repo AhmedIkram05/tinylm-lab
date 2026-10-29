@@ -39,12 +39,20 @@ def _has_true_period(pattern: tuple[int, ...], period: int) -> bool:
     return True
 
 
-def _expand(pattern: tuple[int, ...], seq_len: int) -> list[int]:
-    assert seq_len % len(pattern) == 0, (
-        "seq_len must be a multiple of the pattern length"
-    )
+def pattern_to_sequence(cfg: Config, pattern: tuple[int, ...]) -> list[int]:
+    """The token sequence a split pattern expands to.
 
-    return list(pattern) * (seq_len // len(pattern))
+    Copy repeats the period-length pattern across `seq_len` (`Config.validate`
+    guarantees `seq_len % period == 0` for the copy task, and the split builder
+    only ever produces period-length patterns); modadd encodes
+    `[a, '+', b, '=', (a+b) % p]`.
+    """
+    if cfg.task == "modadd":
+        a, b = pattern
+
+        return [a, cfg.modulus, b, cfg.modulus + 1, (a + b) % cfg.modulus]
+
+    return list(pattern) * (cfg.seq_len // cfg.period)
 
 
 def _copy_splits(cfg: Config) -> Splits:
@@ -76,7 +84,7 @@ def _copy_splits(cfg: Config) -> Splits:
         # a random sample of the train distribution and identical across sizes >= PROBE_SIZE
         probe = torch.tensor(
             [
-                _expand(p, cfg.seq_len)
+                pattern_to_sequence(cfg, p)
                 for p in sorted(order[n_val : n_val + probe_size])
             ],
             dtype=torch.long,
@@ -87,10 +95,6 @@ def _copy_splits(cfg: Config) -> Splits:
         val_patterns = set(chosen[cfg.n_train :])
         probe = None  # the frozen default path: train[:probe_size] below
 
-    assert train_patterns.isdisjoint(val_patterns), (
-        "train/val pattern sets must be disjoint"
-    )
-
     train_tokens = {t for p in train_patterns for t in p}
     if train_tokens != set(range(cfg.vocab_size)):
         # ValueError (not a bare assert) so the message survives -O and reaches the
@@ -99,10 +103,10 @@ def _copy_splits(cfg: Config) -> Splits:
         raise ValueError(f"vocab coverage: tokens {missing} missing from training")
 
     train = torch.tensor(
-        [_expand(p, cfg.seq_len) for p in sorted(train_patterns)], dtype=torch.long
+        [pattern_to_sequence(cfg, p) for p in sorted(train_patterns)], dtype=torch.long
     )
     val = torch.tensor(
-        [_expand(p, cfg.seq_len) for p in sorted(val_patterns)], dtype=torch.long
+        [pattern_to_sequence(cfg, p) for p in sorted(val_patterns)], dtype=torch.long
     )
 
     if probe is None:
@@ -124,9 +128,9 @@ def _modadd_splits(cfg: Config) -> Splits:
     mirror share an answer, which is standard random-fraction grokking design
     (Power et al.), not a leak - logged, not "fixed".
     """
-    p = cfg.modulus
+    modulus = cfg.modulus
     rng = np.random.default_rng(cfg.seed)
-    pairs = [(a, b) for a in range(p) for b in range(p)]
+    pairs = [(a, b) for a in range(modulus) for b in range(modulus)]
 
     if cfg.n_train + cfg.n_val > len(pairs):
         raise ValueError(
@@ -137,17 +141,14 @@ def _modadd_splits(cfg: Config) -> Splits:
     train_patterns = {pairs[i] for i in perm[: cfg.n_train]}
     val_patterns = {pairs[i] for i in perm[cfg.n_train : cfg.n_train + cfg.n_val]}
 
-    assert train_patterns.isdisjoint(val_patterns), (
-        "train/val pair sets must be disjoint"
+    train = torch.tensor(
+        [pattern_to_sequence(cfg, pr) for pr in sorted(train_patterns)],
+        dtype=torch.long,
     )
-
-    def seq(pair: tuple[int, int]) -> list[int]:
-        a, b = pair
-
-        return [a, p, b, p + 1, (a + b) % p]
-
-    train = torch.tensor([seq(pr) for pr in sorted(train_patterns)], dtype=torch.long)
-    val = torch.tensor([seq(pr) for pr in sorted(val_patterns)], dtype=torch.long)
+    val = torch.tensor(
+        [pattern_to_sequence(cfg, pr) for pr in sorted(val_patterns)],
+        dtype=torch.long,
+    )
     probe_size = min(PROBE_SIZE, cfg.n_train)
 
     return Splits(

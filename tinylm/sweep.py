@@ -1,4 +1,4 @@
-"""Minimal sequential sweep runner: one `tinylm.train` subprocess per (config, seed).
+"""Minimal sweep runner: one `tinylm.train` subprocess per (config, seed), run concurrently.
 
 Honesty bar: one registry row per run is written, `ok` or `failed` - failed runs
 are never silently dropped. There is no retry/append mode; an existing registry
@@ -10,14 +10,17 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml  # type: ignore[import-untyped]
 
-from tinylm.utils import config_hash, load_config
+from .schema import MetricsRow, RegistryRow
+from .utils import config_hash, load_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -34,6 +37,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--filter",
         default=None,
         help="substring on the config stem, or key=value on the loaded config",
+    )
+    p.add_argument(
+        "--jobs",
+        type=int,
+        default=None,
+        help="concurrent runs (default: one per core; 1 = sequential)",
     )
 
     return p.parse_args(argv)
@@ -86,13 +95,13 @@ def matches_filter(spec: str, cfg_path: str, cfg) -> bool:
     )
 
 
-def last_metrics_row(run_dir: Path) -> dict | None:
+def last_metrics_row(run_dir: Path) -> MetricsRow | None:
     path = run_dir / "metrics.jsonl"
 
     if not path.exists():
         return None
 
-    last = None
+    last: MetricsRow | None = None
 
     with path.open() as f:
         for line in f:
@@ -111,7 +120,7 @@ def run_one(
     timeout_s: int,
     commit: str | None,
     commit_reason: str,
-) -> dict:
+) -> RegistryRow:
     run_name = f"{sweep_name}-{Path(cfg_path).stem}-s{seed}"
     run_dir_rel = f"logs/{run_name}"
 
@@ -257,27 +266,39 @@ def main(argv: list[str] | None = None) -> None:
 
         entries = kept
 
+    work = [(entry["config"], seed) for entry in entries for seed in entry["seeds"]]
+    jobs = args.jobs if args.jobs is not None else (os.cpu_count() or 1)
+    jobs = max(1, min(jobs, len(work)))
+
+    def one(item: tuple[str, int]) -> RegistryRow:
+        cfg_path, seed = item
+
+        return run_one(
+            sweep_name,
+            cfg_path,
+            seed,
+            steps_override,
+            device_override,
+            timeout_s,
+            commit,
+            commit_reason,
+        )
+
+    t0 = time.perf_counter()
     out.mkdir(parents=True, exist_ok=True)
 
-    with registry.open("w") as reg:
-        for entry in entries:
-            for seed in entry["seeds"]:
-                row = run_one(
-                    sweep_name,
-                    entry["config"],
-                    seed,
-                    steps_override,
-                    device_override,
-                    timeout_s,
-                    commit,
-                    commit_reason,
-                )
-                reg.write(json.dumps(row) + "\n")
-                reg.flush()
-                print(
-                    f"{row['status']:>6}  {row['run_dir']}  "
-                    f"{row['config_hash']}  {row['wall_s']:.1f}s"
-                )
+    # map preserves submission order, so registry rows appear in descriptor
+    # order exactly as a sequential run would write them
+    with registry.open("w") as reg, ThreadPoolExecutor(max_workers=jobs) as pool:
+        for row in pool.map(one, work):
+            reg.write(json.dumps(row) + "\n")
+            reg.flush()
+            print(
+                f"{row['status']:>6}  {row['run_dir']}  "
+                f"{row['config_hash']}  {row['wall_s']:.1f}s"
+            )
+
+    print(f"{len(work)} runs, {jobs} job(s), {time.perf_counter() - t0:.1f}s total")
 
 
 if __name__ == "__main__":

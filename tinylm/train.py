@@ -26,6 +26,7 @@ from .metrics import (
 )
 from .model import TinyLM
 from .palette import TRAIN_BLUE, VAL_VERMILION
+from .schema import ExampleRow, MetricsRow, PositionRow
 from .utils import Config, config_hash, get_device, load_config, set_seeds
 
 
@@ -49,7 +50,7 @@ def evaluate(
         return EvalResult(loss, acc, per_pos_loss, per_pos_acc, span_ce, reproduced)
 
 
-def plot_learning_curve(rows: list[dict], out: Path, vocab_size: int) -> None:
+def plot_learning_curve(rows: list[MetricsRow], out: Path, vocab_size: int) -> None:
     """One figure, two panels (loss, accuracy) + dashed chance baseline at 1/vocab."""
     steps = [r["step"] for r in rows]
     fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(10, 4))
@@ -72,7 +73,7 @@ def plot_learning_curve(rows: list[dict], out: Path, vocab_size: int) -> None:
     plt.close(fig)
 
 
-def run_training(cfg: Config, run_dir: Path) -> list[dict]:
+def run_training(cfg: Config, run_dir: Path) -> list[MetricsRow]:
     set_seeds(cfg.seed)
     device = get_device(cfg.device)
     splits = generate_splits(cfg)
@@ -86,9 +87,9 @@ def run_training(cfg: Config, run_dir: Path) -> list[dict]:
     )
     g = make_train_generator(cfg)
     run_dir.mkdir(parents=True, exist_ok=False)  # never overwrite a run
-    rows: list[dict] = []
-    eval_rows: list[dict] = []
-    example_rows: list[dict] = []
+    rows: list[MetricsRow] = []
+    eval_rows: list[PositionRow] = []
+    example_rows: list[ExampleRow] = []
     t0 = time.perf_counter()
     h, tv = config_hash(cfg), torch.__version__
 

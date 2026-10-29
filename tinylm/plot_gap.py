@@ -21,9 +21,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import yaml  # type: ignore[import-untyped]
 
-from tinylm.palette import TRAIN_BLUE, VAL_VERMILION
-from tinylm.plotting import load_ok_metrics, repo_path
-from tinylm.utils import Config, load_config
+from .palette import TRAIN_BLUE, VAL_VERMILION
+from .plotting import load_ok_metrics, repo_path
+from .utils import Config, load_config
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

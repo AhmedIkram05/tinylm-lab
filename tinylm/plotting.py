@@ -1,17 +1,22 @@
-"""Shared artefact readers for the sweep tooling (plots, CSV export).
+"""Shared artefact readers/writers for the sweep tooling (plots, CSV export).
 
-The readers are stdlib-only so both `scripts/*.py` entry points and any future
-consumer import them as first-party code instead of reaching sideways into a
-sibling script. Colours live in `tinylm/palette.py`.
+They are stdlib-only so the `python -m tinylm.*` tool modules import them as
+first-party code instead of reaching sideways into a sibling module. Colours
+live in `tinylm/palette.py`.
 """
 
 from __future__ import annotations
 
+import csv
 import json
 import statistics
 import sys
 from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
+from typing import cast
+
+from .schema import ExampleRow, MetricsRow, RegistryRow
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -43,29 +48,41 @@ def load_jsonl(path: Path) -> list[dict]:
     return rows
 
 
-def load_registry(path: Path) -> list[dict]:
+def load_registry(path: Path) -> list[RegistryRow]:
     """Every row of a sweep registry.jsonl."""
-    return load_jsonl(path)
+    return cast("list[RegistryRow]", load_jsonl(path))
 
 
-def load_metrics_rows(run_dir: Path) -> list[dict]:
+def load_metrics_rows(run_dir: Path) -> list[MetricsRow]:
     """Every logged row for a run; [] when the file is absent (callers skip, never crash)."""
     path = run_dir / "metrics.jsonl"
 
     if not path.exists():
         return []
 
-    return load_jsonl(path)
+    return cast("list[MetricsRow]", load_jsonl(path))
 
 
-def load_ok_metrics(registry_path: Path) -> tuple[list[tuple[dict, list[dict]]], int]:
+def load_examples_rows(run_dir: Path) -> list[ExampleRow]:
+    """Every sidecar row for a run; [] when the file is absent (callers skip)."""
+    path = run_dir / "eval_examples.jsonl"
+
+    if not path.exists():
+        return []
+
+    return cast("list[ExampleRow]", load_jsonl(path))
+
+
+def load_ok_metrics(
+    registry_path: Path,
+) -> tuple[list[tuple[RegistryRow, list[MetricsRow]]], int]:
     """(row, metrics) for each status==ok run with a non-empty metrics.jsonl.
 
     Failed, malformed, and metrics-less runs are counted and skipped (never crash);
     the returned ``skipped`` count is what callers report. Callers still apply their
     own per-factor extraction and finite-metric checks.
     """
-    pairs: list[tuple[dict, list[dict]]] = []
+    pairs: list[tuple[RegistryRow, list[MetricsRow]]] = []
     skipped = 0
 
     for row in load_registry(registry_path):
@@ -111,3 +128,11 @@ def aligned_mean_std(
         [statistics.mean(by_step[s]) for s in steps],
         [statistics.stdev(by_step[s]) for s in steps],
     )
+
+
+def write_csv(path: Path, fieldnames: Sequence[str], rows: list[dict]) -> None:
+    """Write ``rows`` to ``path`` with the given header (stdlib csv)."""
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)

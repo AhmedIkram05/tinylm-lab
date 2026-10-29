@@ -7,12 +7,14 @@ go in pytest's tmp dir, never `logs/`, and no training run is spawned.
 
 import csv
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from tinylm import plot_trajectory
 from tinylm.plotting import aligned_mean_std, load_metrics_rows
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,9 +60,9 @@ def ok_row(run_dir: Path, seed: int = 0, **extra) -> dict:
     }
 
 
-def run_script(script: str, *args: str) -> subprocess.CompletedProcess:
+def run_script(module: str, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / script), *args],
+        [sys.executable, "-m", f"tinylm.{module}", *args],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -103,10 +105,10 @@ def test_plot_stubs_write_pngs(tmp_path: Path) -> None:
     gap_png, traj_png = tmp_path / "gap.png", tmp_path / "traj.png"
 
     for script, extra in (
-        ("plot_gap.py", ("--x-factor", "n_train")),
-        ("plot_trajectory.py", ("--metric", "val_acc")),
+        ("plot_gap", ("--x-factor", "n_train")),
+        ("plot_trajectory", ("--metric", "val_acc")),
     ):
-        out = gap_png if script == "plot_gap.py" else traj_png
+        out = gap_png if script == "plot_gap" else traj_png
         proc = run_script(
             script, "--registry", str(registry), *extra, "--out", str(out)
         )
@@ -136,8 +138,8 @@ def test_plot_stubs_skip_unreadable_rows(tmp_path: Path) -> None:
     )
 
     for script, extra in (
-        ("plot_gap.py", ("--x-factor", "n_train")),
-        ("plot_trajectory.py", ("--metric", "val_acc")),
+        ("plot_gap", ("--x-factor", "n_train")),
+        ("plot_trajectory", ("--metric", "val_acc")),
     ):
         out = tmp_path / f"{script}.png"
         proc = run_script(
@@ -148,6 +150,60 @@ def test_plot_stubs_skip_unreadable_rows(tmp_path: Path) -> None:
         assert out.exists()
 
 
+def test_plot_trajectory_log_x_and_loss_yscale(tmp_path: Path, monkeypatch) -> None:
+    """`--log-x` must log10 the x data; `val_loss` must use a loss-scaled y-range.
+
+    Asserts on the drawn artist, not just exit 0: a no-op `--log-x`, or the
+    accuracy y-window leaking into the loss branch, must fail this test.
+    """
+    import matplotlib.pyplot as plt
+
+    run = tmp_path / "run"
+    write_metrics(run, metric_rows(0, [1.0, 0.5, 0.1], [0.9, 0.4, 0.05]))
+    registry = tmp_path / "registry.jsonl"
+    write_registry(registry, [ok_row(run)])
+
+    captured: list = []
+    real_subplots = plt.subplots
+
+    def capture(*args, **kwargs):
+        fig, ax = real_subplots(*args, **kwargs)
+        captured.append(ax)
+
+        return fig, ax
+
+    monkeypatch.setattr(plt, "subplots", capture)
+    steps = [25, 50, 75]
+
+    plot_trajectory.main(
+        [
+            "--registry",
+            str(registry),
+            "--metric",
+            "val_acc",
+            "--log-x",
+            "--out",
+            str(tmp_path / "log.png"),
+        ]
+    )
+    assert list(captured[-1].lines[0].get_xdata()) == pytest.approx(
+        [math.log10(s) for s in steps]
+    )
+
+    plot_trajectory.main(
+        [
+            "--registry",
+            str(registry),
+            "--metric",
+            "val_loss",
+            "--out",
+            str(tmp_path / "loss.png"),
+        ]
+    )
+    assert list(captured[-1].lines[0].get_xdata()) == steps  # linear without --log-x
+    assert captured[-1].get_ylim()[0] == 0  # loss scale, not the accuracy floor
+
+
 def test_registry_to_csv_flags_a_hash_breach(tmp_path: Path) -> None:
     run = tmp_path / "run-a"
     write_metrics(run, metric_rows(0, [1.0], [0.9]))
@@ -156,7 +212,7 @@ def test_registry_to_csv_flags_a_hash_breach(tmp_path: Path) -> None:
 
     out = tmp_path / "evidence"
     proc = run_script(
-        "registry_to_csv.py",
+        "registry_to_csv",
         "--registry",
         str(registry),
         "--x-factor",
@@ -171,7 +227,7 @@ def test_registry_to_csv_flags_a_hash_breach(tmp_path: Path) -> None:
 
 
 def test_registry_to_csv_writes_evidence_and_grok(tmp_path: Path) -> None:
-    """One real fixture: the three CSVs, the pre-amendment key, and the grok rule."""
+    """One real fixture: the three CSVs, the missing-key tolerance, and the grok rule."""
     grok = tmp_path / "grok"  # saturates with low val, then val >= 0.9 at the end
     write_metrics(grok, metric_rows(0, [1.0, 1.0, 1.0], [0.1, 0.3, 0.95]))
     plateau = tmp_path / "plateau"  # memorises, but ends in 0.5-0.9: NOT grokked
@@ -182,7 +238,7 @@ def test_registry_to_csv_writes_evidence_and_grok(tmp_path: Path) -> None:
     write_registry(
         registry,
         [
-            ok_row(grok, seed=0, hash_match=True),  # post-amendment true path
+            ok_row(grok, seed=0, hash_match=True),  # hash_match present: the true path
             ok_row(plateau, seed=1),  # no hash_match key: must not error
             {
                 "sweep": "t",
@@ -196,7 +252,7 @@ def test_registry_to_csv_writes_evidence_and_grok(tmp_path: Path) -> None:
 
     out = tmp_path / "evidence"
     proc = run_script(
-        "registry_to_csv.py",
+        "registry_to_csv",
         "--registry",
         str(registry),
         "--x-factor",

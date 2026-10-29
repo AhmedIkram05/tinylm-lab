@@ -6,15 +6,15 @@ import math
 import pytest
 import torch
 
-from tinylm.model import TinyLM, sinusoidal_pe
+from tinylm.model import TinyLM, load_checkpoint, sinusoidal_pe
 from tinylm.utils import Config, load_config
 
 VOCAB = 8
 CEILING = 2_000_000
 
-# capacity variants are built with dataclasses.replace over the real loader, never as
-# config files - the capacity *series* (configs/copy_d064.yaml etc.) is experiment-phase
-# work. Each entry is (base config, overrides, quoted parameter count).
+# capacity variants are built with dataclasses.replace over the real loader (not read
+# from config files), so one test covers every variant against a pinned count.
+# Each entry is (base config, overrides, quoted parameter count).
 CAPACITY_VARIANTS = {
     "copy_d064": (
         "configs/copy.yaml",
@@ -99,7 +99,7 @@ def test_tied_weights() -> None:
 
 def test_param_count() -> None:
     n = TinyLM(demo_cfg()).num_parameters()
-    assert 350_000 <= n <= 450_000  # spec: ~0.4M at defaults
+    assert 350_000 <= n <= 450_000  # ~0.4M at the default config
     assert n < CEILING  # hard ceiling
 
 
@@ -138,3 +138,13 @@ def test_demo_config_builds_and_learns() -> None:
     loss = m(x).float().mean()
     loss.backward()
     assert all(p.grad is not None for p in m.parameters() if p.requires_grad)
+
+
+def test_load_checkpoint_round_trips(tmp_path) -> None:
+    cfg = demo_cfg()
+    torch.save(TinyLM(cfg).state_dict(), tmp_path / "model.pt")
+
+    model = load_checkpoint(cfg, tmp_path)
+
+    assert not model.training  # loaded in eval mode
+    assert model.num_parameters() == TinyLM(cfg).num_parameters()
