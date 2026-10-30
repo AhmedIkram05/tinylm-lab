@@ -16,36 +16,36 @@ CEILING = 2_000_000
 # from config files), so one test covers every variant against a pinned count.
 # Each entry is (base config, overrides, quoted parameter count).
 CAPACITY_VARIANTS = {
-    "copy_d064": (
+    "copy_dim064": (
         "configs/copy.yaml",
         {"d_model": 64, "n_heads": 4, "d_ff": 256, "n_layers": 2},
         100_608,
     ),
-    "copy_n512": (
+    "copy_ntrain512": (
         "configs/copy.yaml",
         {"d_model": 128, "n_heads": 4, "d_ff": 512, "n_layers": 2},
         397_824,
     ),
-    "copy_d256": (
+    "copy_dim256": (
         "configs/copy.yaml",
         {"d_model": 256, "n_heads": 4, "d_ff": 1024, "n_layers": 2},
         1_582_080,
     ),
-    "copy_l1": ("configs/copy.yaml", {"n_layers": 1}, 199_552),
-    "copy_l4": ("configs/copy.yaml", {"n_layers": 4}, 794_368),
+    "copy_layers1": ("configs/copy.yaml", {"n_layers": 1}, 199_552),
+    "copy_layers4": ("configs/copy.yaml", {"n_layers": 4}, 794_368),
     # modadd carries the wider vocab (modulus + PLUS + EQ), so every count is higher
-    "modadd_d064": (
+    "modadd_dim064": (
         "configs/modadd.yaml",
         {"d_model": 64, "n_heads": 4, "d_ff": 256},
         100_928,
     ),
-    "modadd_d256": (
+    "modadd_dim256": (
         "configs/modadd.yaml",
         {"d_model": 256, "n_heads": 4, "d_ff": 1024},
         1_583_360,
     ),
-    "modadd_l1": ("configs/modadd.yaml", {"n_layers": 1}, 200_192),
-    "modadd_l4": ("configs/modadd.yaml", {"n_layers": 4}, 795_008),
+    "modadd_layers1": ("configs/modadd.yaml", {"n_layers": 1}, 200_192),
+    "modadd_layers4": ("configs/modadd.yaml", {"n_layers": 4}, 795_008),
 }
 
 

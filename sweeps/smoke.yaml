@@ -1,5 +1,5 @@
 entries:
-  - config: configs/copy_n064.yaml
+  - config: configs/copy_ntrain064.yaml
     seeds: [0, 1]
   - config: configs/does_not_exist.yaml
     seeds: [0]

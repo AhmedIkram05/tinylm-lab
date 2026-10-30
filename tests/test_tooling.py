@@ -52,7 +52,7 @@ def metric_rows(
 def ok_row(run_dir: Path, seed: int = 0, **extra) -> dict:
     return {
         "sweep": "t",
-        "config": "configs/copy_n064.yaml",
+        "config": "configs/copy_ntrain064.yaml",
         "seed": seed,
         "run_dir": str(run_dir),
         "status": "ok",
@@ -279,6 +279,6 @@ def test_registry_to_csv_writes_evidence_and_grok(tmp_path: Path) -> None:
     assert by_seed["2"]["grokked"] == "False"
     assert by_seed["2"]["val_acc_at_train_saturation"] == ""
 
-    # two factor values (64 from copy_n064, 512 from copy.yaml) and one row per step
+    # two factor values (64 from copy_ntrain064, 512 from copy.yaml) and one row per step
     assert len(list(csv.DictReader((out / "by_n_train.csv").open()))) == 2
     assert len(list(csv.DictReader((out / "trajectory.csv").open()))) == 8

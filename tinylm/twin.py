@@ -289,8 +289,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     c = sub.add_parser(
         "candidates", help="score the boundary targets and apply the selection rule"
     )
-    c.add_argument("--base-config", required=True, help="e.g. configs/copy_n512.yaml")
-    c.add_argument("--twin-config", required=True, help="e.g. configs/copy_n511.yaml")
+    c.add_argument(
+        "--base-config", required=True, help="e.g. configs/copy_ntrain512.yaml"
+    )
+    c.add_argument(
+        "--twin-config", required=True, help="e.g. configs/copy_ntrain511.yaml"
+    )
     c.add_argument("--registry", required=True, help="sweep registry.jsonl")
     c.add_argument(
         "--out-dir",

@@ -1,0 +1,6 @@
+entries:
+  [
+    { config: configs/modadd_layers1_lr0.003.yaml, seeds: [0] },
+    { config: configs/modadd_layers1_lr0.01.yaml, seeds: [0] },
+  ]
+timeout_s: 300

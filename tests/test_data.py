@@ -107,7 +107,7 @@ def test_common_val_fixed_across_sizes() -> None:
         splits = {
             n: generate_splits(
                 dataclasses.replace(
-                    load_config(f"configs/copy_n{n:03d}.yaml"), seed=seed
+                    load_config(f"configs/copy_ntrain{n:03d}.yaml"), seed=seed
                 )
             )
             for n in sizes

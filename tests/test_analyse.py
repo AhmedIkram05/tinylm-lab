@@ -63,7 +63,7 @@ def metric_rows(
 
 
 def ok_row(
-    run_dir: Path, config: str = "configs/copy_n064.yaml", seed: int = 0, **extra
+    run_dir: Path, config: str = "configs/copy_ntrain064.yaml", seed: int = 0, **extra
 ) -> dict:
     return {
         "sweep": "t",
@@ -152,7 +152,7 @@ def test_end_to_end_copy_and_modadd(tmp_path: Path) -> None:
             for step in (25, 50, 75)
         ],
     )
-    copy_cfg = load_config(repo_path("configs/copy_n064.yaml"))
+    copy_cfg = load_config(repo_path("configs/copy_ntrain064.yaml"))
     torch.save(TinyLM(copy_cfg).state_dict(), copy_dir / "model.pt")
 
     md_dir = tmp_path / "modadd"
@@ -178,7 +178,7 @@ def test_end_to_end_copy_and_modadd(tmp_path: Path) -> None:
     write_registry(
         registry,
         [
-            ok_row(copy_dir, config="configs/copy_n064.yaml", seed=0),
+            ok_row(copy_dir, config="configs/copy_ntrain064.yaml", seed=0),
             ok_row(md_dir, config="configs/modadd.yaml", seed=0),
         ],
     )

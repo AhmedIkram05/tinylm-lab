@@ -1,0 +1,7 @@
+entries:
+  [
+    { config: configs/modadd_dim064.yaml, seeds: [0] },
+    { config: configs/modadd_layers1.yaml, seeds: [0] },
+  ]
+steps_override: 2000
+timeout_s: 300

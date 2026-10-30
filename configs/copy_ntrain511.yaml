@@ -1,4 +1,4 @@
-# Counterfactual twin (copy): n_train=511 drops the seed's boundary element; base copy_n512.
+# Counterfactual twin (copy): n_train=511 drops the seed's boundary element; base copy_ntrain512.
 seed: 0
 vocab_size: 8
 seq_len: 32

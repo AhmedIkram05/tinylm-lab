@@ -1,0 +1,13 @@
+entries:
+  [
+    { config: configs/copy_dim064.yaml, seeds: [0] },
+    { config: configs/copy_dim256.yaml, seeds: [0] },
+    { config: configs/copy_layers1.yaml, seeds: [0] },
+    { config: configs/copy_layers4.yaml, seeds: [0] },
+    { config: configs/modadd_dim064.yaml, seeds: [0] },
+    { config: configs/modadd_dim256.yaml, seeds: [0] },
+    { config: configs/modadd_layers1.yaml, seeds: [0] },
+    { config: configs/modadd_layers4.yaml, seeds: [0] },
+    { config: configs/modadd_wd0.1.yaml, seeds: [0] },
+  ]
+timeout_s: 300

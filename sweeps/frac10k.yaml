@@ -1,8 +1,8 @@
 entries:
   [
-    { config: configs/modadd_tf20.yaml, seeds: [0,1,2,3,4,5,6,7,8,9] },
+    { config: configs/modadd_trainfrac0.2.yaml, seeds: [0,1,2,3,4,5,6,7,8,9] },
     { config: configs/modadd_grok.yaml, seeds: [0,1,2,3,4,5,6,7,8,9] },
-    { config: configs/modadd_10k.yaml, seeds: [0,1,2,3,4,5,6,7,8,9] },
-    { config: configs/modadd_tf60.yaml, seeds: [0,1,2,3,4,5,6,7,8,9] },
+    { config: configs/modadd_steps10000.yaml, seeds: [0,1,2,3,4,5,6,7,8,9] },
+    { config: configs/modadd_trainfrac0.6.yaml, seeds: [0,1,2,3,4,5,6,7,8,9] },
   ]
 timeout_s: 1800

@@ -26,8 +26,8 @@ from tinylm.utils import load_config, pin_threads
 
 ROOT = Path(__file__).resolve().parent.parent
 
-COPY_BASE = "configs/copy_n512.yaml"
-COPY_TWIN = "configs/copy_n511.yaml"
+COPY_BASE = "configs/copy_ntrain512.yaml"
+COPY_TWIN = "configs/copy_ntrain511.yaml"
 MODADD_BASE = "configs/modadd.yaml"
 MODADD_TWIN = "configs/modadd_twin47.yaml"
 
