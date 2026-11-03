@@ -19,18 +19,37 @@ class EvalResult(NamedTuple):
     reproduced: list[int]
 
 
-def causal_lm_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-    """The project's one loss: next-token CE over positions 1..T-1."""
+def causal_lm_loss(
+    logits: torch.Tensor, targets: torch.Tensor, answer_only: bool = False
+) -> torch.Tensor:
+    """The project's one loss: next-token CE over positions 1..T-1.
+
+    ``answer_only`` restricts it to the final prediction (logits at T-2 predicting
+    target T-1). Needed for the modadd grokking regime: on ``[a, PLUS, b, EQ, ans]``
+    the next-token objective also asks the model to predict ``b`` from ``[a, PLUS]``,
+    which is causally impossible - an irreducible term that dilutes the answer signal
+    and suppresses grokking.
+    """
+    if answer_only:
+        return F.cross_entropy(logits[:, -2], targets[:, -1])
+
     return F.cross_entropy(
         logits[:, :-1].reshape(-1, logits.shape[-1]), targets[:, 1:].reshape(-1)
     )
 
 
 def compute_metrics(
-    logits: torch.Tensor, targets: torch.Tensor, period: int
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    period: int,
+    answer_only: bool = False,
 ) -> tuple[float, float]:
-    """Mean cross-entropy loss over positions 1..T-1; accuracy over copyable positions (period..T-1)."""
-    loss = causal_lm_loss(logits, targets).item()
+    """Mean cross-entropy loss; accuracy over copyable positions (period..T-1).
+
+    ``answer_only`` switches the loss to the final position only (see
+    ``causal_lm_loss``); the accuracy window is unchanged.
+    """
+    loss = causal_lm_loss(logits, targets, answer_only).item()
 
     preds = logits[:, :-1].argmax(dim=-1)  # (B, T-1): predictions for positions 1..T-1
     # preds index j-1 predicts target j (same convention as per_position_metrics), so

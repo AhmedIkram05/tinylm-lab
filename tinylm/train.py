@@ -43,7 +43,7 @@ def evaluate(
     with torch.no_grad():
         targets = seqs.to(device)
         logits = model(targets)
-        loss, acc = compute_metrics(logits, targets, cfg.period)
+        loss, acc = compute_metrics(logits, targets, cfg.period, cfg.loss == "answer")
         per_pos_loss, per_pos_acc = per_position_metrics(logits, targets)
         span_ce, reproduced = per_example_span_metrics(logits, targets, cfg.period)
 
@@ -146,7 +146,7 @@ def run_training(cfg: Config, run_dir: Path) -> list[MetricsRow]:
         for step in range(1, cfg.steps + 1):
             model.train()
             batch = train_batch(splits, cfg, g).to(device)
-            loss = causal_lm_loss(model(batch), batch)
+            loss = causal_lm_loss(model(batch), batch, cfg.loss == "answer")
             opt.zero_grad()
             loss.backward()
             opt.step()

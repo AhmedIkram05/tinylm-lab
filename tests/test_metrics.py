@@ -12,6 +12,7 @@ import torch
 
 from tinylm.data import generate_splits
 from tinylm.metrics import (
+    causal_lm_loss,
     compute_metrics,
     per_example_span_metrics,
     per_position_metrics,
@@ -68,6 +69,25 @@ def test_aggregation_matches_compute_metrics() -> None:
         torch.tensor(acc),
         atol=1e-6,
     )
+
+
+def test_answer_only_loss_is_the_final_position() -> None:
+    """answer_only restricts the loss to the last prediction; full spans 1..T-1."""
+    cfg = load_config("configs/modadd.yaml")
+    g = torch.Generator().manual_seed(0)
+    logits = torch.randn(4, cfg.seq_len, cfg.vocab_size, generator=g)
+    targets = torch.randint(0, cfg.vocab_size, (4, cfg.seq_len), generator=g)
+
+    full = causal_lm_loss(logits, targets)
+    answer = causal_lm_loss(logits, targets, answer_only=True)
+    per_pos_loss, _ = per_position_metrics(logits, targets)
+
+    assert answer.item() == pytest.approx(per_pos_loss[-1], abs=1e-6)
+    assert full.item() != pytest.approx(answer.item())
+
+    # compute_metrics threads the flag through to the loss it reports
+    loss_answer, _ = compute_metrics(logits, targets, cfg.period, answer_only=True)
+    assert loss_answer == pytest.approx(answer.item(), abs=1e-6)
 
 
 def test_per_example_span_metrics() -> None:

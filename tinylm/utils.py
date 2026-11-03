@@ -31,6 +31,10 @@ class Config:
     dropout: float = 0.0
     lr: float = 1e-3
     weight_decay: float = 0.0
+    # "full" = next-token CE over positions 1..T-1; "answer" = final position only.
+    # "answer" is the modadd grokking fix (the full objective trains an impossible
+    # b-prediction that suppresses grokking); "full" preserves the original behaviour.
+    loss: str = "full"
     batch_size: int = 32
     steps: int = 500
     eval_every: int = 25
@@ -100,6 +104,9 @@ class Config:
 
         if self.task not in ("copy", "modadd"):
             raise ValueError(f"unknown task: {self.task!r} (expected copy|modadd)")
+
+        if self.loss not in ("full", "answer"):
+            raise ValueError(f"unknown loss: {self.loss!r} (expected full|answer)")
 
         # train_frac is validated in __post_init__, before it is used to derive
         # n_train/n_val, so validate() only sees derived (already checked) values.
