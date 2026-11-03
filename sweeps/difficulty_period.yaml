@@ -1,2 +1,0 @@
-entries: [{config: configs/copy_period002.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}, {config: configs/copy_period004.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}, {config: configs/copy_period008.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}]
-timeout_s: 300

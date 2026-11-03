@@ -1,0 +1,6 @@
+# modadd.structured-split: the confound-free algorithm-vs-memorisation test. Train on
+# first-operand a < 73, val on a >= 73. Mainline, not buffered.
+# Run: --out logs/sweeps/modadd-structured-split
+entries:
+  - {config: configs/modadd_p97_holdout73.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 3600

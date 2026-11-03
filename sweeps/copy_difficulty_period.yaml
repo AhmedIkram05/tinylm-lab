@@ -1,0 +1,15 @@
+# copy.difficulty-period (C5/C6): the difficulty axis, 4 points, at a COMMON data
+# The p4 baseline is the shared copy_ntrain128.yaml (vocab 8, period 4, n=128).
+# budget (n_train 128, n_val 512, common_val=true) so difficulty is the only thing
+# that varies. seq_len 32 => legal periods are its divisors {2,4,8,16}. Pools (vocab 8): p2=56,
+# p3=504 (too small for 128+512) and p16 is not enumerable, so this axis is the {4,8}
+# CONTRAST; the graded trend comes from copy_difficulty_alphabet.yaml.
+# Run: --out logs/sweeps/copy-difficulty-period --jobs 2
+#
+# jobs 2, not 6: _copy_splits enumerates the whole vocab^period product to filter for
+# a true period (8^8 = 16.7M tuples, ~2-3 GB peak, ~32 s single-threaded); concurrent
+# period-8 runs swap-thrash and blow the timeout. p4/5/6 cost 0.02-0.35 s.
+entries:
+  - {config: configs/copy_ntrain128.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy_period008.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 1800

@@ -1,5 +1,0 @@
-entries: [{config: configs/modadd_dim064.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}, {config: configs/modadd.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}, {config: configs/modadd_dim256.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}]
-# 2000 steps: at 500 the d064/l1 modadd points do not fit in budget (D5 gate
-# diagnostic, logs/sweeps/diag-d5-long-v1: both reach train_acc 1.0 by 2000).
-steps_override: 2000
-timeout_s: 300

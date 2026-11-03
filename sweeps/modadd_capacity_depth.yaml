@@ -1,0 +1,8 @@
+# modadd.capacity-depth (C7/C8/G3). n_layers=1 is the architectural bound - expected not
+# to generalise; excluded from the capacity trend by pre-registration.
+# Run: --out logs/sweeps/modadd-capacity-depth
+entries:
+  - {config: configs/modadd_p97_layers1.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/modadd_p97_trainfrac0.4.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/modadd_p97_layers4.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 3600

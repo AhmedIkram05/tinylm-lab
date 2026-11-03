@@ -1,0 +1,7 @@
+# copy.capacity-depth at n=512 (C1/C2).
+# Run: --out logs/sweeps/copy-capacity-depth
+entries:
+  - {config: configs/copy_layers1.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy_ntrain512.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy_layers4.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 900

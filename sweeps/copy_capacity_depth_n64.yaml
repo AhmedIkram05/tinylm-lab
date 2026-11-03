@@ -1,0 +1,7 @@
+# copy.capacity-depth at n=64 (C2 knife-edge).
+# Run: --out logs/sweeps/copy-capacity-depth-n64
+entries:
+  - {config: configs/copy_layers1_ntrain064.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy_ntrain064.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy_layers4_ntrain064.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 900

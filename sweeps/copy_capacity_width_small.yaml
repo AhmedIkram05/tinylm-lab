@@ -1,0 +1,12 @@
+# copy.capacity-smallwidth (D2+): the low-capacity end that reaches the interpolation
+# threshold. params/n_train at n=512: d008 3.6x, d016 13.1x, d032 50.2x - against the
+# existing d064 196x / d128 777x / d256 3090x. Belkin/Nakkiran's double-descent peak
+# and Morris's bits/param transition live at params ~ data, so this arm is what makes
+# the capacity claim a measurement rather than a prediction. Separate --out from
+# copy_capacity_width.yaml because that series' run dirs already exist.
+# Run: --out logs/sweeps/copy-capacity-smallwidth
+entries:
+  - {config: configs/copy_dim008.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy_dim016.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy_dim032.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 900

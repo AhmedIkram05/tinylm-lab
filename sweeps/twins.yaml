@@ -1,0 +1,12 @@
+# Counterfactual twins (plan section 5, promoted to a fixed mainline block). The seed
+# list is the <=3 selected target seeds, written down before the twins run; [0,1,2] is
+# the placeholder until selection replaces it. Bases: the copy centres copy_ntrain512
+# and copy_ntrain064 (500 steps) and modadd_p97_trainfrac0.05 (the non-grokking floor,
+# NOT the grokked centre, where a null is expected). Twins go through the runner so the
+# headline identifying evidence carries git_commit/hash_match like every other row.
+# Run: --out logs/sweeps/twins-v1
+entries:
+  - {config: configs/copy_ntrain511.yaml, seeds: [0,1,2]}
+  - {config: configs/copy_ntrain063.yaml, seeds: [0,1,2]}
+  - {config: configs/modadd_p97_twin469.yaml, seeds: [0,1,2]}
+timeout_s: 3600
