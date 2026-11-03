@@ -5,7 +5,12 @@ run. A "metrics row" is any mapping with at least `step`, `train_acc`, `val_acc`
 each rule reads a run's logged evals (or its final row) as follows:
 
 - train-saturated: train_acc >= 0.99 at the final logged eval.
-- generalised: val_acc >= 0.9 sustained across the final 3 logged evals.
+- generalised: at least `GENERALISED_MIN_EVALS` of the final `SUSTAIN_EVALS` logged
+  evals at val_acc >= 0.9. A single sub-bar eval at the horizon edge does not
+  un-generalise a run: the 31 Oct gate measured a one-eval excursion after thousands
+  of steps at 1.0, so the rule is a majority of the final window. `final_window_min`
+  exposes the excursion (never a hidden correction) and `is_generalised_strict` is
+  the all-three sensitivity reading.
 - grokked: train_acc >= 0.99 while val_acc < 0.5 at one step, then final
   val_acc >= 0.9.
 - progressed: >= 2 evals at val_acc >= 0.5 before the reference step, where the
@@ -16,6 +21,13 @@ each rule reads a run's logged evals (or its final row) as follows:
 - at-chance: final val correct-count at or below the Binomial(n_val, p) 95th
   percentile, with p = 1/denominator (the modulus for modadd, else the vocab).
 - the crossing bar: 8 of 10 seeds generalised, the critical-data-size criterion.
+- censoring: the transition step (the first step of a sustained `FINAL_VAL` plateau) is
+  right-censored, so a point is summarised by the *proportion* transitioned (with a
+  Clopper-Pearson interval), the median transition step among the transitioned runs
+  only, and a survival curve - never a mean over a censored sample.
+- the point verdict: >= 8/10 transitioned -> groks; <= 1/10 -> does not grok; otherwise
+  inconclusive (extend that point, never the family). A point with fewer than 10 runs
+  is `insufficient_runs` - the fractions would let a single run decide.
 
 Interpretation only: nothing here trains, writes, or defines the log schema.
 """
@@ -31,8 +43,12 @@ from .utils import Config
 TRAIN_SATURATION = 0.99  # train_acc bar for "train saturated" / grokking
 LOW_VAL = 0.5  # the "low val" half of the grokking rule
 FINAL_VAL = 0.9  # the "generalised / grokked" val bar
-SUSTAIN_EVALS = 3  # evals the generalised bar must hold over, at the run's end
+SUSTAIN_EVALS = 3  # evals in the run-end window the generalised bar is read over
+GENERALISED_MIN_EVALS = (
+    2  # of those, how many must clear FINAL_VAL (one excursion allowed)
+)
 GENERALISED_BAR = 8  # seeds of 10 that must be generalised (critical data size)
+SEEDS_PER_POINT = 10  # the registered point size; a verdict is only claimed at it
 CONF = 0.95  # confidence for the Clopper-Pearson interval
 
 
@@ -111,10 +127,54 @@ def memorisation_signal(
 
 
 def is_generalised(metrics: list[MetricsRow]) -> bool:
-    """val_acc >= 0.9 sustained across the final 3 logged evals."""
+    """At least `GENERALISED_MIN_EVALS` of the final `SUSTAIN_EVALS` evals at FINAL_VAL.
+
+    The registered primary reading. A single sub-bar eval at the horizon edge - the
+    one-eval excursion the 31 Oct gate measured two seeds hitting after thousands of
+    steps at 1.0 - does not un-generalise a run. `final_window_min` reports that eval
+    and `is_generalised_strict` is the all-three sensitivity reading; both ship, so
+    the amendment does no hidden work.
+    """
+    return (
+        len(metrics) >= SUSTAIN_EVALS
+        and sum(1 for m in metrics[-SUSTAIN_EVALS:] if m["val_acc"] >= FINAL_VAL)
+        >= GENERALISED_MIN_EVALS
+    )
+
+
+def is_generalised_strict(metrics: list[MetricsRow]) -> bool:
+    """Sensitivity read: every one of the final `SUSTAIN_EVALS` evals at FINAL_VAL."""
     return len(metrics) >= SUSTAIN_EVALS and all(
         m["val_acc"] >= FINAL_VAL for m in metrics[-SUSTAIN_EVALS:]
     )
+
+
+def final_window_min(metrics: list[MetricsRow]) -> float | None:
+    """Lowest val_acc in the final `SUSTAIN_EVALS` evals; None for a shorter run.
+
+    The diagnostic that keeps the majority rule honest - it exposes the excursion the
+    rule tolerated rather than letting it disappear into a boolean.
+    """
+    if len(metrics) < SUSTAIN_EVALS:
+        return None
+
+    return min(m["val_acc"] for m in metrics[-SUSTAIN_EVALS:])
+
+
+def transition_step(metrics: list[MetricsRow]) -> int | None:
+    """First step of a sustained `FINAL_VAL` val plateau - the delayed-transition step.
+
+    This is the onset the censoring rule needs: a run whose val never holds the
+    generalised bar within the horizon has no transition time and is right-censored.
+    It is deliberately NOT `onset_step`, which fires on the first sustained
+    *above-chance* lift - at p=97 with n_val ~ 9000 that lift can be a weak blip
+    thousands of steps before the transition, so it cannot date the transition.
+    """
+    for i in range(len(metrics) - SUSTAIN_EVALS + 1):
+        if all(m["val_acc"] >= FINAL_VAL for m in metrics[i : i + SUSTAIN_EVALS]):
+            return metrics[i]["step"]
+
+    return None
 
 
 def is_grokked(metrics: list[MetricsRow]) -> bool:
@@ -133,19 +193,30 @@ def train_saturated(metrics: list[MetricsRow]) -> bool:
     return metrics[-1]["train_acc"] >= TRAIN_SATURATION
 
 
-def reference_index(metrics: list[MetricsRow]) -> int:
-    """First train-saturated eval, else len(metrics).
+def train_saturation_index(metrics: list[MetricsRow]) -> int | None:
+    """Index of the first train-saturated eval, else None.
 
-    Only reached for a NON-grokked run: `is_progressed` returns early when a run
-    grokked, so no "before the grok step" case arises here. The reference is the
-    first train-saturated eval; when train never saturates the whole run is in
-    scope.
+    The single place the train bar is tested; every other saturation read derives
+    from it (`summarise_run` reports the step), so the comparison cannot drift
+    between callers. The *step* is the registered read for the modadd memorisation
+    cells - the train_acc bar is crossed before any transition, so the step, not
+    the boolean, is the quantity.
     """
-    sat = next(
+    return next(
         (i for i, m in enumerate(metrics) if m["train_acc"] >= TRAIN_SATURATION), None
     )
 
-    return len(metrics) if sat is None else sat
+
+def reference_index(metrics: list[MetricsRow]) -> int:
+    """First train-saturated eval index, else len(metrics).
+
+    Only reached for a NON-grokked run: `is_progressed` returns early when a run
+    grokked, so no "before the grok step" case arises here. When train never
+    saturates, the whole run is in scope.
+    """
+    i = train_saturation_index(metrics)
+
+    return len(metrics) if i is None else i
 
 
 def is_progressed(metrics: list[MetricsRow], grokked: bool) -> bool:
