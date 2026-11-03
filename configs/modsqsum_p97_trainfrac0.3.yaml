@@ -1,0 +1,22 @@
+# Difficulty ladder rung D2 at tf 0.3: symmetric x^2+y^2. Prediction: groks, like
+# modadd (symmetric ops generalise from the lowest data fractions) - the 0.3 point
+# is what can separate it from x+y if its threshold is higher. Only f changes.
+seed: 0
+task: modsqsum
+modulus: 97
+vocab_size: 99
+seq_len: 5
+period: 4
+d_model: 128
+n_heads: 4
+n_layers: 2
+d_ff: 512
+dropout: 0.0
+lr: 0.001
+weight_decay: 0.1
+loss: answer
+batch_size: 256
+steps: 20000
+eval_every: 100
+device: cpu
+train_frac: 0.3

@@ -1,0 +1,21 @@
+# copy.capacity-width-n128 point: d_model 256 (d_ff 1024) at the critical size
+# (n_train 128). With n=64 below the transition and n=128 straddling it, the pair
+# gives capacity x data: does capacity move the critical size?
+seed: 0
+vocab_size: 8
+seq_len: 32
+period: 4
+n_train: 128
+n_val: 512
+common_val: true
+d_model: 256
+n_heads: 4
+n_layers: 2
+d_ff: 1024
+dropout: 0.0
+lr: 0.001
+weight_decay: 0.0
+batch_size: 32
+steps: 3000
+eval_every: 50
+device: cpu

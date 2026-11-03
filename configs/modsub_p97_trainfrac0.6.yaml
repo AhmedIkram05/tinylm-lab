@@ -1,0 +1,22 @@
+# Difficulty ladder (Power 2022) rung D3 at tf 0.6: asymmetric x-y.
+# Prediction: groks here if the asymmetry penalty is ~1.5x rather than ~2x - this
+# cell is what decides whether D3's flip lands between 0.4 and 0.6, or later.
+seed: 0
+task: modsub
+modulus: 97
+vocab_size: 99
+seq_len: 5
+period: 4
+d_model: 128
+n_heads: 4
+n_layers: 2
+d_ff: 512
+dropout: 0.0
+lr: 0.001
+weight_decay: 0.1
+loss: answer
+batch_size: 256
+steps: 20000
+eval_every: 100
+device: cpu
+train_frac: 0.6

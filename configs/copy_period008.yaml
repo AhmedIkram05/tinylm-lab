@@ -3,9 +3,9 @@ seed: 0
 vocab_size: 8
 seq_len: 32
 period: 8
-n_train: 24
-n_val: 24
-common_val: false
+n_train: 128
+n_val: 512
+common_val: True
 d_model: 128
 n_heads: 4
 n_layers: 2
@@ -14,6 +14,6 @@ dropout: 0.0
 lr: 0.001
 weight_decay: 0.0
 batch_size: 32
-steps: 500
-eval_every: 25
+steps: 3000
+eval_every: 50
 device: cpu

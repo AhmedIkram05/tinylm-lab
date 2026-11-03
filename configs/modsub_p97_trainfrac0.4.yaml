@@ -1,0 +1,24 @@
+# Difficulty ladder (Power 2022) rung D3 at tf 0.4: asymmetric x-y.
+# Prediction: does NOT grok here - asymmetric relatives need ~2x the data of
+# symmetric ones, and p=97 modadd already sits just above threshold at 0.4. This
+# rung is the one that should flip between the two fractions. Also has no
+# commutativity, so its memorisation/generalisation split is unconfounded.
+seed: 0
+task: modsub
+modulus: 97
+vocab_size: 99
+seq_len: 5
+period: 4
+d_model: 128
+n_heads: 4
+n_layers: 2
+d_ff: 512
+dropout: 0.0
+lr: 0.001
+weight_decay: 0.1
+loss: answer
+batch_size: 256
+steps: 20000
+eval_every: 100
+device: cpu
+train_frac: 0.4

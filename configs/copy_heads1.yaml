@@ -1,0 +1,22 @@
+# copy.capacity-heads point: n_heads 1 (head_dim 128), everything else = copy.yaml.
+# Vaswani's ablation found head count NON-monotonic (too few and too many both hurt),
+# and it is a capacity axis independent of raw parameter count. n_heads is an existing
+# Config field, so this arm needs no new field and no hash rotation.
+seed: 0
+vocab_size: 8
+seq_len: 32
+period: 4
+n_train: 512
+n_val: 512
+common_val: true
+d_model: 128
+n_heads: 1
+n_layers: 2
+d_ff: 512
+dropout: 0.0
+lr: 0.001
+weight_decay: 0.0
+batch_size: 32
+steps: 3000
+eval_every: 50
+device: cpu

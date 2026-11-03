@@ -1,6 +1,10 @@
 # Modular-arithmetic task configuration (the grokking vehicle).
 # Sequence is [a, PLUS, b, EQ, (a+b) % modulus]; n_train/n_val are derived from
 # train_frac, so they are deliberately omitted here.
+# Modadd base - the small p=11 fixture the split/hash/metrics tests use (121 ordered
+# pairs, so those tests stay fast), and the reference the spec's hash anchor
+# (65c523bdd88e) is recorded against. Not swept: the swept modadd regime is p=97
+# (modadd_p97_*.yaml).
 seed: 0
 task: modadd
 modulus: 11
