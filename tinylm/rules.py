@@ -180,5 +180,137 @@ def at_chance(final_val_acc: float, n_val: int, threshold: int) -> bool:
 
 
 def chance_denominator(cfg: Config) -> int:
-    """Chance floor denominator: 1/modulus for modadd, else the raw 1/vocab floor."""
-    return cfg.modulus if cfg.task == "modadd" else cfg.vocab_size
+    """Chance-floor denominator (an effective support size).
+
+    `1/vocab_size` for copy, `1/modulus` for a uniform modular operation. A
+    non-uniform answer distribution gets its effective support `1/modal_share`
+    *floored* (modsqsum: floor(1/0.020513) = 48 at p=97), so the Binomial
+    threshold is never set below the share a model could reach by always
+    predicting the modal answer. The import is local so this module stays free of
+    the data/torch layer at import time.
+    """
+    if not cfg.is_modular:
+        return cfg.vocab_size
+
+    from .data import modal_answer_share
+
+    return math.floor(1.0 / modal_answer_share(cfg.task, cfg.modulus))
+
+
+# --- censoring (onset is right-censored: a run that never transitions has no onset) ---
+
+GROK_FRACTION = GENERALISED_BAR / 10  # >= 0.8 of runs transitioned -> the point groks
+DOES_NOT_GROK_FRACTION = 0.1  # <= 0.1 of runs transitioned -> the point does not grok
+
+
+def transition_summary(
+    transitioned: list[bool], onsets: list[int | None], conf: float = CONF
+) -> dict:
+    """Per-point censoring summary for one x-factor value.
+
+    `transitioned[i]` is the run-level delayed-transition verdict -
+    `transition_step(metrics) is not None`, NOT `is_grokked`. The two genuinely
+    diverge: a run that first clears the bar only in its last one or two evals is
+    `is_grokked` with no sustained plateau, so it has no transition step. §4/§11
+    register the censoring read as the transition step, so `transition_step` is the
+    correct input here. `onsets[i]` is that step (None when unobserved). Onset is
+    right-censored, so the median is taken **among the transitioned runs only** -
+    averaging over a censored sample would silently bias it downward.
+    """
+    if len(transitioned) != len(onsets):
+        raise ValueError("transitioned and onsets must be the same length")
+
+    n_runs = len(transitioned)
+    n_transitioned = sum(1 for t in transitioned if t)
+    observed = [o for o, t in zip(onsets, transitioned) if t and o is not None]
+    ci_low, ci_high = clopper_pearson(n_transitioned, n_runs)
+
+    return {
+        "n_runs": n_runs,
+        "n_transitioned": n_transitioned,
+        "proportion": n_transitioned / n_runs,
+        "ci_low": ci_low,
+        "ci_high": ci_high,
+        # a run with no onset reached the horizon without transitioning -> censored
+        "n_censored": sum(1 for o in onsets if o is None),
+        "median_onset": statistics.median(observed) if observed else None,
+        "n_onset_observed": len(observed),
+    }
+
+
+def classify_transition(n_transitioned: int, n_runs: int) -> str:
+    """The point verdict: groks | does_not_grok | inconclusive | insufficient_runs.
+
+    §4 states the rule in counts over a 10-seed point (>= 8 groks, <= 1 does not
+    grok); cutting at the fractions 0.8/0.1 reproduces those counts exactly at
+    n_runs = 10. Below 10 the fractions would let a single run decide (1/1 reads
+    "groks"), which no one-seed gate row can support, so those return
+    `insufficient_runs`.
+    """
+    if n_runs <= 0:
+        raise ValueError("n_runs must be positive")
+
+    if n_runs < SEEDS_PER_POINT:
+        return "insufficient_runs"
+
+    rate = n_transitioned / n_runs
+
+    if rate >= GROK_FRACTION:
+        return "groks"
+
+    if rate <= DOES_NOT_GROK_FRACTION:
+        return "does_not_grok"
+
+    return "inconclusive"
+
+
+def survival_curve(onsets: list[int | None], steps: list[int]) -> list[dict]:
+    """Runs transitioned *by* each step (onset <= step); unobserved onsets excluded.
+
+    The survival-style panel: it shows how many runs transitioned and when, without
+    hiding the runs the horizon censored. Each row also carries `n_runs`, so the
+    fraction is derivable.
+    """
+    n_runs = len(onsets)
+
+    return [
+        {
+            "step": step,
+            "n_runs": n_runs,
+            "n_transitioned": sum(1 for o in onsets if o is not None and o <= step),
+        }
+        for step in steps
+    ]
+
+
+# --- the per-run summary both evidence CLIs emit ---
+
+
+def summarise_run(metrics: list[MetricsRow], n_val: int, threshold: int) -> dict:
+    """Every per-run registered verdict, derived once for both evidence CLIs.
+
+    `analyse.py` and `registry_to_csv.py` must agree numerically on the same run,
+    and a rule change must land in one place, so the derivation lives here.
+    `threshold` is the at-chance cut from `p95(n_val, 1 / chance_denominator(cfg))`;
+    it is passed in because computing it needs a Config this module does not hold.
+    """
+    transition = transition_step(metrics)
+    sat_index = train_saturation_index(metrics)
+
+    return {
+        "grokked": is_grokked(metrics),
+        "generalised": is_generalised(metrics),
+        "generalised_strict": is_generalised_strict(metrics),
+        "final_window_min": final_window_min(metrics),
+        "train_saturated": train_saturated(metrics),
+        "train_saturation_index": sat_index,
+        "train_saturation_step": (
+            None if sat_index is None else metrics[sat_index]["step"]
+        ),
+        "onset_step": onset_step(metrics, n_val, threshold),
+        "at_chance": at_chance(metrics[-1]["val_acc"], n_val, threshold),
+        "transition_step": transition,
+        "transitioned": transition is not None,
+        # no transition within the horizon -> right-censored, not "no transition"
+        "censored": transition is None,
+    }

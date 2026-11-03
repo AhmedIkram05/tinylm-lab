@@ -3,26 +3,47 @@
 from __future__ import annotations
 
 import itertools
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
 import torch
 
-from .utils import Config
+from .utils import MODULAR_TASKS, Config
 
 PROBE_SIZE = 128  # fixed train-subset probe cap; never the live batch
 COMMON_VAL_SIZE = 512  # size-independent val pool under common_val
+
+MODULAR_OPS: dict[str, Callable[[int, int, int], int]] = {
+    "modadd": lambda a, b, p: (a + b) % p,
+    "modsqsum": lambda a, b, p: (a * a + b * b) % p,
+    "modsub": lambda a, b, p: (a - b) % p,
+    "modcubic": lambda a, b, p: (a * a * a + a * b * b + b) % p,
+}
+
+
+def modal_answer_share(task: str, modulus: int) -> float:
+    """Largest single-answer probability over the ordered-pair pool.
+
+    `1/modulus` when the operation is uniform over answers (modadd, modsub), but
+    larger when it is not: modsqsum's modal answer carries ~2x the uniform share at
+    p=97, so a Binomial(n_val, 1/p) chance threshold would sit *below* a model that
+    predicts only that one answer. Consumers use the effective support
+    `1/modal_answer_share` instead of `modulus` for the chance floor.
+    """
+    counts = Counter(
+        MODULAR_OPS[task](a, b, modulus) for a in range(modulus) for b in range(modulus)
+    )
+
+    return max(counts.values()) / (modulus * modulus)
 
 
 @dataclass
 class Splits:
     train: torch.Tensor  # (n_train, seq_len) long
     val: torch.Tensor  # (n_val, seq_len) long
-    train_probe: (
-        torch.Tensor
-    )  # (min(PROBE_SIZE, n_train), seq_len) long, fixed train subset
-    # Key type is task-dependent: copy holds period-length token tuples, modadd holds
-    # ordered (a, b) operand pairs - check cfg.task before assuming token tuples.
+    train_probe: torch.Tensor
     train_patterns: set[tuple[int, ...]]
     val_patterns: set[tuple[int, ...]]
 
@@ -44,13 +65,14 @@ def pattern_to_sequence(cfg: Config, pattern: tuple[int, ...]) -> list[int]:
 
     Copy repeats the period-length pattern across `seq_len` (`Config.validate`
     guarantees `seq_len % period == 0` for the copy task, and the split builder
-    only ever produces period-length patterns); modadd encodes
-    `[a, '+', b, '=', (a+b) % p]`.
+    only ever produces period-length patterns); the modular family encodes
+    `[a, '+', b, '=', f(a, b) % p]`, with f selected by `cfg.task` (see MODULAR_OPS).
     """
-    if cfg.task == "modadd":
+    if cfg.task in MODULAR_TASKS:
         a, b = pattern
+        p = cfg.modulus
 
-        return [a, cfg.modulus, b, cfg.modulus + 1, (a + b) % cfg.modulus]
+        return [a, p, b, p + 1, MODULAR_OPS[cfg.task](a, b, p)]
 
     return list(pattern) * (cfg.seq_len // cfg.period)
 
@@ -127,6 +149,12 @@ def _modadd_splits(cfg: Config) -> Splits:
     Pairs are ORDERED, so (a, b) != (b, a): commutativity means a pair and its
     mirror share an answer, which is standard random-fraction grokking design
     (Power et al.), not a leak - logged, not "fixed".
+
+    With `holdout_operand_min = k` the split is structured instead: train uses the
+    first-operand range a < k (every b), val holds out a >= k. Applied to new
+    (value, position) combinations it tests the algorithm rather than a lookup -
+    every value still appears in train (as b), so the test is extrapolation, not
+    unseen-token parsing.
     """
     modulus = cfg.modulus
     rng = np.random.default_rng(cfg.seed)
@@ -137,9 +165,14 @@ def _modadd_splits(cfg: Config) -> Splits:
             f"not enough ordered pairs: {len(pairs)} < {cfg.n_train + cfg.n_val}"
         )
 
-    perm = rng.permutation(len(pairs))
-    train_patterns = {pairs[i] for i in perm[: cfg.n_train]}
-    val_patterns = {pairs[i] for i in perm[cfg.n_train : cfg.n_train + cfg.n_val]}
+    if cfg.holdout_operand_min is not None:
+        k = cfg.holdout_operand_min
+        train_patterns = {(a, b) for a in range(k) for b in range(modulus)}
+        val_patterns = {(a, b) for a in range(k, modulus) for b in range(modulus)}
+    else:
+        perm = rng.permutation(len(pairs))
+        train_patterns = {pairs[i] for i in perm[: cfg.n_train]}
+        val_patterns = {pairs[i] for i in perm[cfg.n_train : cfg.n_train + cfg.n_val]}
 
     train = torch.tensor(
         [pattern_to_sequence(cfg, pr) for pr in sorted(train_patterns)],
@@ -162,7 +195,7 @@ def _modadd_splits(cfg: Config) -> Splits:
 
 def generate_splits(cfg: Config) -> Splits:
     """Generate train/val/probe splits for the configured task."""
-    if cfg.task == "modadd":
+    if cfg.task in MODULAR_TASKS:
         return _modadd_splits(cfg)
 
     return _copy_splits(cfg)

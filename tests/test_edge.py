@@ -129,7 +129,8 @@ GRID_CONFIGS = sorted(pathlib.Path("configs").glob("*.yaml"))
 def test_grid_config_loads_and_holds_task_invariants(path: pathlib.Path) -> None:
     cfg = load_config(path)  # raises on any Config.validate() failure
 
-    if cfg.task == "modadd":
+    if cfg.is_modular:
+        # every rung of the difficulty ladder shares the modular encoding shape
         assert cfg.vocab_size == cfg.modulus + 2
         assert cfg.period == cfg.seq_len - 1
         assert cfg.seq_len == 5
