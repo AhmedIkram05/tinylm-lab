@@ -168,3 +168,40 @@ def test_train_frac_derivation_and_overrides() -> None:
         dataclasses.replace(cfg, train_frac=1.5)
     with pytest.raises(ValueError, match="train_frac"):
         dataclasses.replace(load_config("configs/copy.yaml"), train_frac=0.4)
+
+
+def test_holdout_operand_split_extrapolation() -> None:
+    """Structured split: train a < k, val a >= k. Every value still appears as b."""
+    cfg = dataclasses.replace(modadd_cfg(), train_frac=None, holdout_operand_min=7)
+    assert (cfg.n_train, cfg.n_val) == (77, 44)  # k*p, (p-k)*p
+    s = generate_splits(cfg)
+
+    assert s.train.shape == (77, 5) and s.val.shape == (44, 5)
+    assert all(a < 7 for a, _ in s.train_patterns)
+    assert all(a >= 7 for a, _ in s.val_patterns)
+    assert s.train_patterns.isdisjoint(s.val_patterns)
+    # extrapolation, not unseen-token parsing: every value is seen in train (as b)
+    assert {b for _, b in s.train_patterns} == set(range(11))
+    assert s.train_patterns | s.val_patterns == {
+        (a, b) for a in range(11) for b in range(11)
+    }
+
+
+def test_holdout_operand_validation_and_staleness_guard() -> None:
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        dataclasses.replace(modadd_cfg(), holdout_operand_min=7)  # train_frac set too
+    with pytest.raises(ValueError, match="holdout_operand_min"):
+        dataclasses.replace(modadd_cfg(), train_frac=None, holdout_operand_min=11)
+    with pytest.raises(ValueError, match="holdout_operand_min"):
+        dataclasses.replace(load_config("configs/copy.yaml"), holdout_operand_min=7)
+
+    # a post-construction assignment must raise, never silently run the old split
+    stale = modadd_cfg()
+    stale.holdout_operand_min = 7
+    with pytest.raises(ValueError, match="stale"):
+        stale.validate()
+
+    stale_frac = modadd_cfg()
+    stale_frac.train_frac = 0.6
+    with pytest.raises(ValueError, match="stale"):
+        stale_frac.validate()

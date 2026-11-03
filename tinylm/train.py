@@ -177,7 +177,10 @@ def run_training(cfg: Config, run_dir: Path) -> list[MetricsRow]:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Train the TinyLM prototype on a synthetic task (--config selects copy or modadd)."
+        description=(
+            "Train the TinyLM prototype on a synthetic task "
+            "(--config selects copy or a modular operation)."
+        ),
     )
     p.add_argument("--config", default="configs/copy.yaml")
     p.add_argument("--run-name", default=None)
