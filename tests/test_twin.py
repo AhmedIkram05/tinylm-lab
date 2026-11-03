@@ -28,8 +28,15 @@ ROOT = Path(__file__).resolve().parent.parent
 
 COPY_BASE = "configs/copy_ntrain512.yaml"
 COPY_TWIN = "configs/copy_ntrain511.yaml"
-MODADD_BASE = "configs/modadd.yaml"
-MODADD_TWIN = "configs/modadd_twin47.yaml"
+MODADD_BASE = "configs/modadd_p97_trainfrac0.05.yaml"
+MODADD_TWIN = "configs/modadd_p97_twin469.yaml"
+
+# (base, twin) pairs, one per regime the twin block runs against (plan section 5)
+TWIN_PAIRS = (
+    (COPY_BASE, COPY_TWIN),
+    ("configs/copy_ntrain064.yaml", "configs/copy_ntrain063.yaml"),
+    (MODADD_BASE, MODADD_TWIN),
+)
 
 
 def run_script(*args: str) -> subprocess.CompletedProcess:
@@ -49,10 +56,7 @@ def save_checkpoint(cfg, run_dir: Path) -> None:
 
 def test_boundary_target_is_the_dropped_pattern() -> None:
     """The twin drops exactly one train pattern; recover it as the set difference."""
-    for base_path, twin_path in (
-        (COPY_BASE, COPY_TWIN),
-        (MODADD_BASE, MODADD_TWIN),
-    ):
+    for base_path, twin_path in TWIN_PAIRS:
         base_cfg = dataclasses.replace(load_config(ROOT / base_path), seed=0)
         twin_cfg = dataclasses.replace(load_config(ROOT / twin_path), seed=0)
         base_splits = generate_splits(base_cfg)

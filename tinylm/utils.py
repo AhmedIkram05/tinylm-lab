@@ -142,7 +142,7 @@ class Config:
                 "n_train is stale: derive via load_config/dataclasses.replace, "
                 "not attribute assignment"
             )
-        
+
         if self.holdout_operand_min is not None and self.n_train != (
             self.holdout_operand_min * self.modulus
         ):

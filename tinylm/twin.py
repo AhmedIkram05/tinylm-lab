@@ -264,11 +264,13 @@ def cmd_test(args: argparse.Namespace) -> None:
         "  note: a null result is a valid finding - the target's reproduction is "
         "rule-consistent at this horizon, not memorisation."
     )
-    if twin_cfg.task == "modadd":
+    if twin_cfg.is_modular:
+        family_wise = min(1.0, 3.0 / (len(delta_null) + 1))
         print(
-            "  false-positive framing: on modadd the null is the non-member val "
-            f"patterns (n={len(delta_null)}); <=3 targets/horizon ~= 4% family-wise "
-            "per horizon."
+            "  false-positive framing: on the modular family the null is the "
+            f"non-member val patterns (n={len(delta_null)}); <=3 targets/horizon "
+            f"~= {family_wise:.2%} family-wise per horizon (an exact max test, "
+            "not a threshold)."
         )
     else:
         print(

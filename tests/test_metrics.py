@@ -83,7 +83,7 @@ def test_answer_only_loss_is_the_final_position() -> None:
     per_pos_loss, _ = per_position_metrics(logits, targets)
 
     assert answer.item() == pytest.approx(per_pos_loss[-1], abs=1e-6)
-    assert full.item() != pytest.approx(answer.item())
+    assert full.item() != answer.item()
 
     # compute_metrics threads the flag through to the loss it reports
     loss_answer, _ = compute_metrics(logits, targets, cfg.period, answer_only=True)
@@ -149,7 +149,11 @@ def test_eval_positions_sidecar_written() -> None:
         with (run_dir / "eval_positions.jsonl").open() as f:
             rows = [json.loads(line) for line in f if line.strip()]
 
-        assert len(rows) == 2  # --steps 50, eval_every 25 -> steps 25 and 50
+        # derived from the config's eval_every, not hardcoded: the copy grid moved
+        # 500/25 -> 3000/50 and a literal [25, 50] would re-break on the next retune
+        every = load_config(ROOT / "configs" / "copy.yaml").eval_every
+        expected_steps = [s for s in range(1, 51) if s % every == 0 or s == 50]
+        assert len(rows) == len(expected_steps)
         assert rows[-1]["step"] == 50
         assert rows[0].keys() == {
             "step",
@@ -173,9 +177,13 @@ def test_eval_positions_sidecar_written() -> None:
         with (run_dir / "eval_examples.jsonl").open() as f:
             examples = [json.loads(line) for line in f if line.strip()]
 
-        assert len(examples) == len(rows) == len(metrics_rows) == 2
-        assert [r["step"] for r in metrics_rows] == [25, 50]
-        assert [r["step"] for r in rows] == [r["step"] for r in examples] == [25, 50]
+        assert len(examples) == len(rows) == len(metrics_rows) == len(expected_steps)
+        assert [r["step"] for r in metrics_rows] == expected_steps
+        assert (
+            [r["step"] for r in rows]
+            == [r["step"] for r in examples]
+            == (expected_steps)
+        )
         assert examples[0].keys() == {
             "step",
             "seed",

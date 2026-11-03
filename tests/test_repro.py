@@ -6,7 +6,21 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tinylm.utils import load_config
+
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def expected_evals(steps: int) -> int:
+    """Eval rows the loop logs for `steps`.
+
+    Derived from the config's `eval_every` rather than hardcoded, so the smoke does
+    not break when the copy horizon/eval grid is retuned (it moved 500/25 -> 3000/50).
+    Mirrors `train.py`: log when `step % eval_every == 0 or step == steps`.
+    """
+    every = load_config(ROOT / "configs" / "copy.yaml").eval_every
+
+    return sum(1 for s in range(1, steps + 1) if s % every == 0 or s == steps)
 
 
 def read_rows(run: str) -> list[dict]:
@@ -47,7 +61,7 @@ def test_cpu_repro() -> None:
             )
 
         a, b = (read_rows(r) for r in runs)
-        assert len(a) == len(b) == 2  # --steps 50, eval_every 25 -> steps 25 and 50
+        assert len(a) == len(b) == expected_evals(50)
         assert a[-1]["step"] == b[-1]["step"] == 50
 
         for ra, rb in zip(a, b, strict=True):
