@@ -74,7 +74,7 @@ Units: `step` is a training step (evaluation grid 50 or 100 steps; check `eval_e
 
 ## Figure guide
 
-All spine figures are written to `<bundle>/figures/`, generated from the CSVs only; report-level figures live in `summary-figures/`, the attention artefact in `attention/`.
+All spine figures (the per-bundle figure suite) are written to `<bundle>/figures/`, generated from the CSVs only; report-level figures live in `summary-figures/`, the attention artefact in `attention/`.
 
 - `generalisation_vs_factor.png` — top: validation accuracy per seed, mean ± sd, primary metric `final_window_min`; bottom: generalised rate with 95% Clopper–Pearson interval, one series per config when several configs share a factor value. The dashed line appears **only** on `n_train`/`train_frac`, marking the first tested value with rate ≥ 0.8, not a fitted critical size.
 - `reproduction_vs_generalisation.png` — top: exact reproduction (train, validation, full-train checkpoint); bottom: `memorisation_signal` for copy, or train/validation span CE for modadd. Static dissociation panel, not dynamics; skipped for mixed designs or a categorical task x-factor.
@@ -182,14 +182,15 @@ Copy repeats its pattern `seq_len//period` times. Modular: `[a, +, b, =, f(a,b)%
 ## Provenance
 
 - The 28 analysis bundles were regenerated from the existing registries in one pass; `analysis.csv`, `sustained_generalisation.csv`, `trajectory.csv`, and the figure suites carry that pass's state.
-- `runs.csv` has a `code_sha` column, but it is empty in the shipped rows. The only commit identifier is `git_commit`: 948 rows carry `5a4759e2`, 50 carry `4b5b5f31`. `5a4759e2` is HEAD and the tree is dirty, so treat the working tree plus the shipped CSVs as the reproducible analysis archive. Do not cite `code_sha` as populated.
+- `runs.csv` has a `code_sha` column, but it is empty in the shipped rows. The only commit identifier recorded at run time is `git_commit`: 948 rows carry `5a4759e2`, 50 carry `4b5b5f31` (HEAD, with a dirty tree, when the runs executed). Do not cite `code_sha` as populated; it was not filled in retroactively.
+- **Freeze verification (retrospective, not run-time provenance).** After the evidence-producing tree was committed as `44158728a62bc0e6c4bbbfe70a9a1de15ac10ce4` (2026-12-14), all 28 bundles were regenerated from the committed tree (`python -m tinylm.bundle` per sweep, output to a scratch directory) and sha256-compared with the shipped files: 707 files identical, except `copy/learning-rate/probe/threshold_sensitivity.csv`, which differs only in row order (content identical; pre-existing). All 998 registry rows record `hash_match: true`. `tinylm.sweep.code_hash()` of the committed tree is `8c9aef7412b8`; a rerun sweep from this commit should record the same value. `pytest` on this tree: 192 passed, including the bit-exact CPU reproduction test. This bullet was added in the commit following `4415872`; it attests verification *at* that commit, not execution at it.
 - The five attention snapshots were regenerated from named checkpoints (17 Nov); each summary records task, config, seed, run directory, sample seed, and example count. They remain one seed per condition, so they are descriptive, not a seed-matched controlled contrast.
 - Values are written at full precision. Round to 5–6 significant figures in prose; keep the CSV as the machine-readable source.
 
 ## Data availability
 
 - `logs/` is **23 GB** and is not committed: 20 GB of `eval_examples.jsonl`, 3.3 GB of `model.pt` checkpoints, and 55 MB of `metrics.jsonl`. Copying that into each bundle would duplicate it 32 times.
-- Only the **30 final-experiment registries** (28 analysis bundles plus `twin-calibration/run-1`/`twins-retest`) are kept in git, together with `configs/` and `sweeps/`. Gate, smoke and probe registries stay local; they are not evidence. The final registries record the exact config/seed set, so re-running training is possible (but expensive). They are not needed to regenerate the figures — the shipped CSVs already do that.
+- Only the **30 final-experiment registries** (28 analysis bundles plus `twin-calibration/run-1`/`twin-calibration/retest`) are kept in git, together with `configs/` and `sweeps/`. Gate, smoke and probe registries stay local; they are not evidence. The final registries record the exact config/seed set, so re-running training is possible (but expensive). They are not needed to regenerate the figures — the shipped CSVs already do that.
 - `docs/evidence` (CSVs + figures + docs) is the analysis archive and is committed. `analysis.csv`, `trajectory.csv`, `sustained_generalisation.csv`, etc. are sufficient to regenerate every figure with `tinylm.bundle_figures`; raw logs are not needed for the figures.
 - Full raw metrics/eval/checkpoints should go to an external archive (Zenodo, institutional storage, or a release asset) if an examiner needs byte-level raw data. Do not add them to Git. `metrics.jsonl` alone is 55 MB and is optional.
 - The attention maps are archived as PNG+CSV; their checkpoints are in the uncommitted `logs/`. The summary records the run names, but regenerating the maps requires the external raw archive.
