@@ -1,0 +1,41 @@
+Critical train_frac: 0.4 (first tested value meeting the sustained rule). It is bounded by adjacent tested values (0.2, 0.4].
+
+How to read this file
+- Sustained rule for a tested value: at least 10 unique seeds, a generalised rate of at least 80%, and a single config at that value.
+- Plateau: 3 consecutive validation accuracies >= 0.9. The plateau start is the first of those evaluations.
+- Timing labels are mutually exclusive. Transient and Never are decided first; Delayed, Immediate, Unresolved and No train saturation are used only for runs that are generalised in the final evaluations.
+- Generalised: sustained generalisation in the final evaluations (at least 2 of the last 3 validation accuracies are >= 0.9). This is an endpoint outcome.
+- Delayed: the plateau begins after train accuracy first saturates (>= 0.99), while validation accuracy at saturation is still below 0.5.
+- Immediate: the plateau begins at or before train saturation.
+- Unresolved: the plateau begins after train saturation, but validation accuracy at saturation is already >= 0.5, so a delayed plateau cannot be established.
+- Transient: a plateau was reached at some point, but the final evaluations are not generalised.
+- Never: no plateau by the end of training, even if the final evaluations happen to meet the generalised rule above.
+- No train saturation: the run generalised at the end, but train accuracy never reached 0.99, so plateau timing cannot be compared with saturation.
+- Median delayed onset is the median plateau step over delayed runs only (a step on the training timeline, not a duration since saturation); when there are no delayed runs it is reported as not applicable.
+
+Trend: the generalised rate never falls as train_frac increases. The only change is from train_frac=0.2 (rate 0.00) to train_frac=0.4 (rate 1.00).
+
+By tested value
+  train_frac=0.05: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.0156, standard deviation 0.0074, spread (max-min) 0.0243
+  train_frac=0.1: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.0230, standard deviation 0.0091, spread (max-min) 0.0255
+  train_frac=0.2: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.0969, standard deviation 0.0347, spread (max-min) 0.1222
+  train_frac=0.4: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 10, immediate 0, unresolved 0, transient 0, never 0
+    median delayed onset: step 5750
+    final validation accuracy: mean 0.9999, standard deviation 0.0002, spread (max-min) 0.0005
+  train_frac=0.6: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 8, unresolved 2, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 1.0000, standard deviation 0.0000, spread (max-min) 0.0000
+
+Scaling fit
+Data-scaling exponent: -3.678 [95% confidence interval -7.472, +0.115] (r-squared 0.760, 5 points). This describes how the mean final validation loss changed with train_frac in these runs: a negative value means the loss fell as train_frac increased, and a positive value means it rose. It is a descriptive fit only, not a mechanistic scaling law.

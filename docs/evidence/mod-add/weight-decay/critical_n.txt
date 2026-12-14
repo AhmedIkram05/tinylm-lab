@@ -1,0 +1,53 @@
+First tested weight_decay meeting the sustained rule: 0.1. It is bounded by adjacent tested values (0.03, 0.1]. Reading from low to high, the sustained rule is met at 1.0, then not met at the next tested value, 3.0, so that change lies between 1.0 and 3.0. weight_decay is a non-data axis (not an amount of training data), so this is a threshold in weight_decay, not a critical data size.
+
+How to read this file
+- Sustained rule for a tested value: at least 10 unique seeds, a generalised rate of at least 80%, and a single config at that value.
+- Plateau: 3 consecutive validation accuracies >= 0.9. The plateau start is the first of those evaluations.
+- Timing labels are mutually exclusive. Transient and Never are decided first; Delayed, Immediate, Unresolved and No train saturation are used only for runs that are generalised in the final evaluations.
+- Generalised: sustained generalisation in the final evaluations (at least 2 of the last 3 validation accuracies are >= 0.9). This is an endpoint outcome.
+- Delayed: the plateau begins after train accuracy first saturates (>= 0.99), while validation accuracy at saturation is still below 0.5.
+- Immediate: the plateau begins at or before train saturation.
+- Unresolved: the plateau begins after train saturation, but validation accuracy at saturation is already >= 0.5, so a delayed plateau cannot be established.
+- Transient: a plateau was reached at some point, but the final evaluations are not generalised.
+- Never: no plateau by the end of training, even if the final evaluations happen to meet the generalised rule above.
+- No train saturation: the run generalised at the end, but train accuracy never reached 0.99, so plateau timing cannot be compared with saturation.
+- Median delayed onset is the median plateau step over delayed runs only (a step on the training timeline, not a duration since saturation); when there are no delayed runs it is reported as not applicable.
+
+Trend: the generalised rate goes both up and down as weight_decay increases, so report every point below rather than only the crossing.
+
+By tested value
+  weight_decay=0.0: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.1880, standard deviation 0.1475, spread (max-min) 0.5280
+  weight_decay=0.01: generalised 1 of 10 unique seeds (rate 0.10; 95% confidence interval [0.0025, 0.4450]); counted once per unique seed
+    timing: delayed 1, immediate 0, unresolved 0, transient 0, never 9
+    median delayed onset: step 4300
+    final validation accuracy: mean 0.3088, standard deviation 0.2723, spread (max-min) 0.9226
+  weight_decay=0.03: generalised 4 of 10 unique seeds (rate 0.40; 95% confidence interval [0.1216, 0.7376]); counted once per unique seed
+    timing: delayed 4, immediate 0, unresolved 0, transient 0, never 6
+    median delayed onset: step 14950
+    final validation accuracy: mean 0.7643, standard deviation 0.2594, spread (max-min) 0.6155
+  weight_decay=0.1: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 10, immediate 0, unresolved 0, transient 0, never 0
+    median delayed onset: step 5750
+    final validation accuracy: mean 0.9999, standard deviation 0.0002, spread (max-min) 0.0005
+  weight_decay=0.2: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 10, immediate 0, unresolved 0, transient 0, never 0
+    median delayed onset: step 3000
+    final validation accuracy: mean 1.0000, standard deviation 0.0000, spread (max-min) 0.0000
+  weight_decay=0.5: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 7, immediate 0, unresolved 3, transient 0, never 0
+    median delayed onset: step 1400
+    final validation accuracy: mean 0.9999, standard deviation 0.0002, spread (max-min) 0.0007
+  weight_decay=1.0: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 1, immediate 3, unresolved 6, transient 0, never 0
+    median delayed onset: step 1200
+    final validation accuracy: mean 0.9918, standard deviation 0.0259, spread (max-min) 0.0820
+  weight_decay=3.0: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.0735, standard deviation 0.0851, spread (max-min) 0.1869
+
+Scaling fit
+Data-scaling exponent: not applicable. weight_decay is not an amount of training data, so no data-scaling exponent is reported for this axis.

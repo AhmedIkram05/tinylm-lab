@@ -1,11 +1,7 @@
-"""The one source of truth for the project's JSONL record shapes.
+"""Source of truth for JSONL record shapes.
 
-Every writer and reader of `metrics.jsonl`, `eval_positions.jsonl`,
-`eval_examples.jsonl`, and the sweep `registry.jsonl` uses the TypedDicts below.
-Typing a writer's row literal against them makes a missing or misspelled field a
-type error at construction; typing a reader makes it a type error at the access.
-A field renamed on one side without the other therefore fails mypy instead of the
-run being silently skipped at runtime.
+Writers and readers type rows against these TypedDicts. A renamed or missing
+field fails at type-check instead of silently skipping a run.
 """
 
 from __future__ import annotations
@@ -14,7 +10,7 @@ from typing import TypedDict
 
 
 class MetricsRow(TypedDict):
-    """One `metrics.jsonl` row: the scalar train/val trace at one eval step."""
+    """One metrics.jsonl row: scalar train/val trace at one eval step."""
 
     step: int
     train_loss: float
@@ -29,7 +25,7 @@ class MetricsRow(TypedDict):
 
 
 class PositionRow(TypedDict):
-    """One `eval_positions.jsonl` row: per-position arrays, each seq_len - 1 long."""
+    """One eval_positions.jsonl row: per-position arrays, length seq_len - 1."""
 
     step: int
     seed: int
@@ -53,7 +49,7 @@ class ExampleRow(TypedDict):
 
 
 class RegistryRow(TypedDict):
-    """One sweep `registry.jsonl` row: one per (config, seed), ok or failed."""
+    """One sweep registry.jsonl row: one per (config, seed), ok or failed."""
 
     sweep: str
     config: str
@@ -61,6 +57,7 @@ class RegistryRow(TypedDict):
     config_hash: str | None
     hash_match: bool | None
     git_commit: str | None
+    code_sha: str
     run_dir: str
     status: str
     final_train_acc: float | None

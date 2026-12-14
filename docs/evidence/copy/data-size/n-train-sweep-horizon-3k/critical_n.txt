@@ -1,0 +1,49 @@
+Critical n_train: 128 (first tested value meeting the sustained rule). It is bounded by adjacent tested values (64, 128].
+
+How to read this file
+- Sustained rule for a tested value: at least 10 unique seeds, a generalised rate of at least 80%, and a single config at that value.
+- Plateau: 3 consecutive validation accuracies >= 0.9. The plateau start is the first of those evaluations.
+- Timing labels are mutually exclusive. Transient and Never are decided first; Delayed, Immediate, Unresolved and No train saturation are used only for runs that are generalised in the final evaluations.
+- Generalised: sustained generalisation in the final evaluations (at least 2 of the last 3 validation accuracies are >= 0.9). This is an endpoint outcome.
+- Delayed: the plateau begins after train accuracy first saturates (>= 0.99), while validation accuracy at saturation is still below 0.5.
+- Immediate: the plateau begins at or before train saturation.
+- Unresolved: the plateau begins after train saturation, but validation accuracy at saturation is already >= 0.5, so a delayed plateau cannot be established.
+- Transient: a plateau was reached at some point, but the final evaluations are not generalised.
+- Never: no plateau by the end of training, even if the final evaluations happen to meet the generalised rule above.
+- No train saturation: the run generalised at the end, but train accuracy never reached 0.99, so plateau timing cannot be compared with saturation.
+- Median delayed onset is the median plateau step over delayed runs only (a step on the training timeline, not a duration since saturation); when there are no delayed runs it is reported as not applicable.
+
+Trend: the generalised rate never falls as n_train increases. The only change is from n_train=64 (rate 0.00) to n_train=128 (rate 1.00).
+
+By tested value
+  n_train=16: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.2561, standard deviation 0.0210, spread (max-min) 0.0602
+  n_train=32: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.3602, standard deviation 0.0414, spread (max-min) 0.1222
+  n_train=64: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.6961, standard deviation 0.0793, spread (max-min) 0.2741
+  n_train=128: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 9, unresolved 1, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.9846, standard deviation 0.0182, spread (max-min) 0.0575
+  n_train=256: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 10, unresolved 0, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.9952, standard deviation 0.0109, spread (max-min) 0.0354
+  n_train=512: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 10, unresolved 0, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.9994, standard deviation 0.0012, spread (max-min) 0.0039
+  n_train=1024: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 10, unresolved 0, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.9990, standard deviation 0.0022, spread (max-min) 0.0067
+
+Scaling fit
+Data-scaling exponent: -0.891 [95% confidence interval -1.179, -0.603] (r-squared 0.927, 7 points). This describes how the mean final validation loss changed with n_train in these runs: a negative value means the loss fell as n_train increased, and a positive value means it rose. It is a descriptive fit only, not a mechanistic scaling law.

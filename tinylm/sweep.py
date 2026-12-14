@@ -1,14 +1,13 @@
-"""Minimal sweep runner: one `tinylm.train` subprocess per (config, seed), run concurrently.
+"""Sweep runner: one train subprocess per (config, seed), concurrent.
 
-Honesty bar: one registry row per run is written, `ok` or `failed` - failed runs
-are never silently dropped. There is no retry/append mode; an existing registry
-refuses to run (re-runs take a fresh --out).
+One registry row per run, ok or failed. No retry. Existing registry refuses.
 """
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import os
 import subprocess
@@ -17,9 +16,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import yaml  # type: ignore[import-untyped]
+import yaml
 
 from .schema import MetricsRow, RegistryRow
+from .table_io import load_metrics_rows
 from .utils import config_hash, load_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -49,11 +49,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def load_sweep(path: Path) -> dict:
-    raw = yaml.safe_load(path.read_text())
+    try:
+        raw = yaml.safe_load(path.read_text())
+    except OSError as exc:
+        raise ValueError(f"sweep descriptor not readable: {path} ({exc})") from exc
+
     entries = raw.get("entries") if isinstance(raw, dict) else None
 
     if not isinstance(entries, list) or not entries:
         raise ValueError(f"sweep needs a non-empty 'entries' list: {path}")
+
+    seen: set[tuple[str, int]] = set()
 
     for entry in entries:
         if (
@@ -63,7 +69,74 @@ def load_sweep(path: Path) -> dict:
         ):
             raise ValueError(f"each entry needs 'config' and a 'seeds' list: {entry!r}")
 
+        config = entry["config"]
+
+        if not isinstance(config, str) or not config:
+            raise ValueError(f"each entry needs a non-empty string 'config': {entry!r}")
+
+        if not entry["seeds"]:
+            raise ValueError(f"each entry needs a non-empty 'seeds' list: {entry!r}")
+
+        for seed in entry["seeds"]:
+            if (
+                isinstance(seed, bool)
+                or not isinstance(seed, int)
+                or not 0 <= seed < 2**32
+            ):
+                raise ValueError(
+                    f"each seed must be an int in [0, 2**32): {seed!r} in {entry!r}"
+                )
+
+            pair = (config, seed)
+            key = (Path(config).as_posix(), seed)
+
+            if key in seen:
+                raise ValueError(
+                    f"duplicate (config, seed) pair in sweep descriptor: {pair!r}"
+                )
+
+            seen.add(key)
+
+    timeout = raw.get("timeout_s")
+
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0:
+        raise ValueError(
+            f"sweep needs a positive integer 'timeout_s' (seconds): {path}"
+        )
+
     return raw
+
+
+def _run_label(config: str, colliding_stems: set[str]) -> str:
+    """Run name for one config.
+
+    Shared stems collide on run_dir. Prefix the task directory in that case.
+    """
+    path = Path(config)
+
+    if path.stem not in colliding_stems:
+        return path.stem
+
+    parts = path.parts
+    prefix = parts[-3] if len(parts) >= 3 else path.parent.name
+
+    return f"{prefix}-{path.stem}" if prefix else path.stem
+
+
+def code_hash() -> str:
+    """Hash of the code that determines a run.
+
+    HEAD misses uncommitted source. This hashes the working tree instead.
+    Docs and logs never enter it.
+    """
+    digest = hashlib.sha1()
+
+    for pattern in ("tinylm/*.py", "configs/**/*.yaml", "sweeps/*.yaml"):
+        for path in sorted(REPO_ROOT.glob(pattern)):
+            digest.update(str(path.relative_to(REPO_ROOT)).encode())
+            digest.update(path.read_bytes())
+
+    return digest.hexdigest()[:12]
 
 
 def git_commit() -> tuple[str | None, str]:
@@ -96,19 +169,9 @@ def matches_filter(spec: str, cfg_path: str, cfg) -> bool:
 
 
 def last_metrics_row(run_dir: Path) -> MetricsRow | None:
-    path = run_dir / "metrics.jsonl"
+    rows = load_metrics_rows(run_dir)
 
-    if not path.exists():
-        return None
-
-    last: MetricsRow | None = None
-
-    with path.open() as f:
-        for line in f:
-            if line.strip():
-                last = json.loads(line)
-
-    return last
+    return rows[-1] if rows else None
 
 
 def run_one(
@@ -117,11 +180,14 @@ def run_one(
     seed: int,
     steps_override: int | None,
     device_override: str | None,
+    full_train_every: int,
     timeout_s: int,
     commit: str | None,
     commit_reason: str,
+    code_sha: str,
+    run_label: str | None = None,
 ) -> RegistryRow:
-    run_name = f"{sweep_name}-{Path(cfg_path).stem}-s{seed}"
+    run_name = f"{sweep_name}-{run_label or Path(cfg_path).stem}-s{seed}"
     run_dir_rel = f"logs/{run_name}"
 
     # config_hash recomputed from the descriptor + overrides; None if it never loads
@@ -157,6 +223,9 @@ def run_one(
 
     if steps_override is not None:
         cmd += ["--steps", str(steps_override)]
+
+    if full_train_every:
+        cmd += ["--full-train-every", str(full_train_every)]
 
     if device_override is not None:
         cmd += ["--device", device_override]
@@ -203,10 +272,6 @@ def run_one(
     if commit is None:
         stderr_tail = f"{commit_reason}; {stderr_tail}"[-500:]
 
-    # hash_match is True/False only when both hashes exist to compare; None means "not
-    # comparable" (failed run, or no logged/recomputed hash). A genuine False is the
-    # only case the evidence layer flags: the child logged a config hash that differs
-    # from what the runner recomputed.
     if status == "ok" and logged_hash is not None and recomputed is not None:
         hash_match = logged_hash == recomputed
     else:
@@ -219,6 +284,7 @@ def run_one(
         "config_hash": recomputed if recomputed is not None else logged_hash,
         "hash_match": hash_match,
         "git_commit": commit,
+        "code_sha": code_sha,
         "run_dir": run_dir_rel,
         "status": status,
         "final_train_acc": final_train_acc,
@@ -243,35 +309,77 @@ def main(argv: list[str] | None = None) -> None:
         )
         sys.exit(1)
 
-    sweep = load_sweep(Path(args.sweep))
+    try:
+        sweep = load_sweep(Path(args.sweep))
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(1)
+
     sweep_name = out.name
     commit, commit_reason = git_commit()
-    timeout_s = sweep.get("timeout_s", 300)
+    code_sha = code_hash()
+    timeout_s = sweep["timeout_s"]
     steps_override = sweep.get("steps_override")
     device_override = sweep.get("device_override")
+    full_train_every = sweep.get("full_train_every", 0)
 
     entries = sweep["entries"]
 
     if args.filter is not None:
         kept = []
+        failures = []
 
         for entry in entries:
             try:
                 cfg = load_config(REPO_ROOT / entry["config"])
-            except (OSError, ValueError, TypeError, yaml.YAMLError):
+            except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
+                failures.append(f"{entry['config']!r}: {exc}")
                 continue
 
             if matches_filter(args.filter, entry["config"], cfg):
                 kept.append(entry)
 
+        if failures:
+            print(
+                f"error: --filter could not load config(s): {'; '.join(failures)}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
         entries = kept
 
-    work = [(entry["config"], seed) for entry in entries for seed in entry["seeds"]]
+    stems = [Path(entry["config"]).stem for entry in entries]
+    colliding = {stem for stem in stems if stems.count(stem) > 1}
+    labels = {
+        entry["config"]: _run_label(entry["config"], colliding) for entry in entries
+    }
+    # Task-dir prefix may still collide (same task, two moduli): use full join.
+    label_counts: dict[str, int] = {}
+    for label in labels.values():
+        label_counts[label] = label_counts.get(label, 0) + 1
+    for config, label in labels.items():
+        if label_counts[label] > 1:
+            path = Path(config)
+            labels[config] = "-".join((*path.parts[:-1], path.stem))
+    work = [
+        (entry["config"], seed, labels[entry["config"]])
+        for entry in entries
+        for seed in entry["seeds"]
+    ]
+
+    if not work:
+        print(
+            "error: no runs selected: empty work list (--filter matched nothing); "
+            "refusing to create a registry",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     jobs = args.jobs if args.jobs is not None else (os.cpu_count() or 1)
     jobs = max(1, min(jobs, len(work)))
 
-    def one(item: tuple[str, int]) -> RegistryRow:
-        cfg_path, seed = item
+    def one(item: tuple[str, int, str]) -> RegistryRow:
+        cfg_path, seed, run_label = item
 
         return run_one(
             sweep_name,
@@ -279,16 +387,17 @@ def main(argv: list[str] | None = None) -> None:
             seed,
             steps_override,
             device_override,
+            full_train_every,
             timeout_s,
             commit,
             commit_reason,
+            code_sha,
+            run_label,
         )
 
     t0 = time.perf_counter()
     out.mkdir(parents=True, exist_ok=True)
 
-    # map preserves submission order, so registry rows appear in descriptor
-    # order exactly as a sequential run would write them
     with registry.open("w") as reg, ThreadPoolExecutor(max_workers=jobs) as pool:
         for row in pool.map(one, work):
             reg.write(json.dumps(row) + "\n")

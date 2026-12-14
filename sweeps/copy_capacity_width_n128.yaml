@@ -1,9 +1,0 @@
-# copy.capacity-width-n128 (C2): width series at the critical size (n_train 128).
-# Paired with copy_capacity_width_n64.yaml, n=64 (sub-critical) vs n=128 (straddling)
-# gives capacity x data - does capacity move the critical size? Width only, so it is
-# directly comparable with the n=64 width series.
-entries:
-  - {config: configs/copy_dim064_ntrain128.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-  - {config: configs/copy_ntrain128.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-  - {config: configs/copy_dim256_ntrain128.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-timeout_s: 900

@@ -1,0 +1,37 @@
+First tested vocab_size meeting the sustained rule: 8. It is at the lowest tested value (vocab_size=8); there is no lower neighbour, so the boundary is not bounded below. Reading from low to high, the sustained rule is met at 8, then not met at the next tested value, 16, so that change lies between 8 and 16. vocab_size is a non-data axis (not an amount of training data), so this is a threshold in vocab_size, not a critical data size.
+
+How to read this file
+- Sustained rule for a tested value: at least 10 unique seeds, a generalised rate of at least 80%, and a single config at that value.
+- Plateau: 3 consecutive validation accuracies >= 0.9. The plateau start is the first of those evaluations.
+- Timing labels are mutually exclusive. Transient and Never are decided first; Delayed, Immediate, Unresolved and No train saturation are used only for runs that are generalised in the final evaluations.
+- Generalised: sustained generalisation in the final evaluations (at least 2 of the last 3 validation accuracies are >= 0.9). This is an endpoint outcome.
+- Delayed: the plateau begins after train accuracy first saturates (>= 0.99), while validation accuracy at saturation is still below 0.5.
+- Immediate: the plateau begins at or before train saturation.
+- Unresolved: the plateau begins after train saturation, but validation accuracy at saturation is already >= 0.5, so a delayed plateau cannot be established.
+- Transient: a plateau was reached at some point, but the final evaluations are not generalised.
+- Never: no plateau by the end of training, even if the final evaluations happen to meet the generalised rule above.
+- No train saturation: the run generalised at the end, but train accuracy never reached 0.99, so plateau timing cannot be compared with saturation.
+- Median delayed onset is the median plateau step over delayed runs only (a step on the training timeline, not a duration since saturation); when there are no delayed runs it is reported as not applicable.
+
+Trend: the generalised rate never rises as vocab_size increases. Changes: from vocab_size=8 (rate 1.00) to vocab_size=16 (rate 0.10); from vocab_size=16 (rate 0.10) to vocab_size=32 (rate 0.00).
+
+By tested value
+  vocab_size=8: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 9, unresolved 1, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.9846, standard deviation 0.0182, spread (max-min) 0.0575
+  vocab_size=16: generalised 1 of 10 unique seeds (rate 0.10; 95% confidence interval [0.0025, 0.4450]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 1, transient 0, never 9
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.7621, standard deviation 0.0737, spread (max-min) 0.2536
+  vocab_size=32: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.4236, standard deviation 0.0690, spread (max-min) 0.2474
+  vocab_size=64: generalised 0 of 10 unique seeds (rate 0.00; 95% confidence interval [0.0000, 0.3085]); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.2778, standard deviation 0.0242, spread (max-min) 0.0767
+
+Scaling fit
+Data-scaling exponent: not applicable. vocab_size is not an amount of training data, so no data-scaling exponent is reported for this axis.

@@ -7,9 +7,11 @@ __pycache__/
 dist/
 build/
 
-# Runs and artifacts
-logs/
-
+# Runs and artifacts for experiment sweeps only
+logs/*
+!logs/sweeps/
+!logs/sweeps/*/
+!logs/sweeps/*/registry.jsonl
 # Plots are artifacts everywhere except the committed evidence under docs/evidence/
 *.png
 !docs/evidence/**/*.png
@@ -18,3 +20,6 @@ logs/
 .DS_Store
 .idea/
 .vscode/
+
+# Temporary files
+~$*

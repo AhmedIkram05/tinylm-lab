@@ -1,0 +1,9 @@
+kind,train_frac,config,value,n_runs,n_true,rate
+generalised_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.8,10,9,0.9
+generalised_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.85,10,9,0.9
+generalised_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.9,10,9,0.9
+generalised_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.95,10,9,0.9
+generalised_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.99,10,9,0.9
+delayed_low_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.3,10,0,0.0
+delayed_low_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.5,10,0,0.0
+delayed_low_bar,0.7526,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0.7,10,0,0.0

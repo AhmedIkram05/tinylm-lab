@@ -1,0 +1,2 @@
+base_config,twin_config,seed,target,base_ce,twin_ce,delta_ce,null_max,null_n,null_p50,null_p95,null_p99,target_percentile,memorised,memorised_percentile
+configs/copy/data-size/n-train-64.yaml,configs/copy/twin/leave-one-out_n-train-64.yaml,1,"(4, 3, 3, 4)",0.00031010687234811485,3.696986675262451,3.696676568390103,4.710538864135742,512,-0.050930330995470285,2.4523425698280334,3.310927629470825,99.4140625,False,True

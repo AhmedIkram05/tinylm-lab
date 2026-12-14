@@ -1,0 +1,5 @@
+# n=64 with steps matched to n=128. Tests data amount vs over-repetition.
+entries:
+  - {config: configs/copy/data-size/n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+steps_override: 1500
+timeout_s: 900

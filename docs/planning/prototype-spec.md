@@ -1,4 +1,4 @@
-# Prototype and pipeline spec - "the Transformer is built"
+# Prototype and pipeline spec
 
 **Status:** Completed (08 Oct 2026)
 
@@ -15,8 +15,8 @@
 
 - **Model** (`tinylm/model.py`): √d-scaled embeddings + hand-written sinusoidal PE (zero params, exact-value test); hand-written causal MHA with `return_attention`; GELU-exact FFN; pre-LN blocks + final LN; tied head, no flag; init normal(0, 0.02) for embeddings/head, torch default for linears; flat 17-field `Config`; `device: cpu` canonical (bit-exact); `auto` resolves to CPU; `--device mps` is opt-in parity only; demo ≈ 0.4M, every capacity variant stays under the ≤2M ceiling.
 - **Task** (`tinylm/data.py`): repeat-copying, a 4-token pattern repeated to `seq_len=32` over 8 tokens; the sampler rejects impure periods and draws seeded 512 train / 512 val patterns from disjoint sets (disjointness asserted; every token appears in training); causal-LM shift targets; fixed `torch.long` (B, T) batches; eval probes stay fixed (128-pattern train subset + full val set, never the live batch).
-- **Training** (`tinylm/train.py`): AdamW values pinned at lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, constant LR; defaults d_model=128, n_heads=4, n_layers=2, d_ff=512, batch 32, 500 steps, eval every 25; loss is mean CE over shifted positions, accuracy argmax match over copyable positions (4..31); eval under `torch.no_grad()` on fixed probes; JSONL logs 10 columns (step, train/val loss/acc, lr, elapsed, seed, config_hash, torch_version); seeds fixed with deterministic algorithms where allowed, dropout 0.0 wired-off; CLI `python -m tinylm.train` writes `logs/<run>/metrics.jsonl` + `learning_curve.png` (`--config` → `configs/copy.yaml`, `--run-name` → `copy-<timestamp>`, never overwrite); one figure, two panels, Okabe-Ito, chance baseline at 1/vocab; deps torch, numpy, matplotlib, pyyaml, pytest, py>=3.11, uv.lock pinned.
-- **Config** (`configs/copy.yaml`) stays exactly as below:
+- **Training** (`tinylm/train.py`): AdamW values pinned at lr=1e-3, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, constant LR; defaults d_model=128, n_heads=4, n_layers=2, d_ff=512, batch 32, 500 steps, eval every 25; loss is mean CE over shifted positions, accuracy argmax match over copyable positions (4..31); eval under `torch.no_grad()` on fixed probes; JSONL logs 10 columns (step, train/val loss/acc, lr, elapsed, seed, config_hash, torch_version); seeds fixed with deterministic algorithms where allowed, dropout 0.0 wired-off; CLI `python -m tinylm.train` writes `logs/<run>/metrics.jsonl` + `learning_curve.png` (`--config` → `configs/copy/default.yaml`, `--run-name` → `copy-<timestamp>`, never overwrite); one figure, two panels, Okabe-Ito, chance baseline at 1/vocab; deps torch, numpy, matplotlib, pyyaml, pytest, py>=3.11, uv.lock pinned.
+- **Config** (`configs/copy/default.yaml`) stays exactly as below:
 
 ```yaml
 seed: 0
@@ -43,7 +43,7 @@ device: cpu
 - **test_data.py** checks seed determinism, split disjointness, period purity, vocab coverage.
 - **test_train.py** checks an overfit-one-batch smoke plus a yaml → Config round-trip.
 - **test_repro.py** checks two CPU subprocess runs log identical rows except `elapsed`; CPU scope is stated in the README.
-- **Layout**: `tinylm/__init__.py`, `tinylm/model.py`, `tinylm/data.py`, `tinylm/train.py`, `tinylm/utils.py`, configs/copy.yaml, tests/{test_model,test_data,test_train,test_repro}.py, pyproject.toml + uv.lock, README.md, .gitignore, LICENSE (MIT), docs/ (LOG.md, planning/, adr/, reading-list-seeds.md).
+- **Layout**: `tinylm/__init__.py`, `tinylm/model.py`, `tinylm/data.py`, `tinylm/train.py`, `tinylm/utils.py`, configs/copy/default.yaml, tests/{test_model,test_data,test_train,test_repro}.py, pyproject.toml + uv.lock, README.md, .gitignore, LICENSE (MIT), docs/ (LOG.md, planning/, adr/, reading-list-seeds.md).
 - **Meeting 2 (Wed 14 Oct)**: did not take place (supervisor unavailable); the live demo/Qs carried to meeting 3 (Wed 28 Oct) - see LOG.md.
 
 ## Parking lot

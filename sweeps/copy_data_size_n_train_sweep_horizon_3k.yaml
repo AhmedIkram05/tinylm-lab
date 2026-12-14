@@ -1,0 +1,10 @@
+# common_val is true, so the val set does not change with n_train.
+entries:
+  - {config: configs/copy/data-size/n-train-16.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/data-size/n-train-32.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/data-size/n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/data-size/n-train-128.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/data-size/n-train-256.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/data-size/n-train-512.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/data-size/n-train-1024.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 900

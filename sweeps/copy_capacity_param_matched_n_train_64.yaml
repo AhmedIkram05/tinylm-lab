@@ -1,0 +1,7 @@
+# Width vs depth at the same parameter count.
+entries:
+  - {config: configs/copy/capacity/depth/n-layers-1_n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/capacity/depth/d-model-64_n-layers-4_n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/capacity/depth/d-model-256_n-layers-1_n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/capacity/depth/n-layers-4_n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 900

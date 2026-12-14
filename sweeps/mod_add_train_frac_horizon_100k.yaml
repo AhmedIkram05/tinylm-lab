@@ -1,0 +1,6 @@
+# Report separately from the 50k horizon.
+entries:
+  - {config: configs/mod-add/p-97/train-frac-0.05.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/mod-add/p-97/train-frac-0.2.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 14400
+steps_override: 100000

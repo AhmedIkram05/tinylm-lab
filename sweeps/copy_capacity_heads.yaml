@@ -1,9 +1,0 @@
-# copy.capacity-heads (D5): head count at fixed d_model 128, the capacity axis Vaswani
-# found NON-monotonic and which is independent of raw parameter count. Centre is the
-# family default (4 heads, copy_ntrain512). No new Config field -> hash-neutral.
-# Run: --out logs/sweeps/copy-capacity-heads
-entries:
-  - {config: configs/copy_heads1.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-  - {config: configs/copy_ntrain512.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-  - {config: configs/copy_heads8.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-timeout_s: 900

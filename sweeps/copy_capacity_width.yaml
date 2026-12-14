@@ -1,7 +1,0 @@
-# copy.capacity-width at n=512 (C1/C2): capacity vs generalisation, above the critical size.
-# Run: --out logs/sweeps/copy-capacity-width
-entries:
-  - {config: configs/copy_dim064.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-  - {config: configs/copy_ntrain512.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-  - {config: configs/copy_dim256.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
-timeout_s: 900

@@ -1,0 +1,5 @@
+entries:
+  - {config: configs/copy/capacity/width/d-model-64_n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/data-size/n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/capacity/width/d-model-256_n-train-64.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 900

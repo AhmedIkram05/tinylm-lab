@@ -1,0 +1,11 @@
+run_id,config,seed,train_frac,memorised_pairs,bits_total,params,bits_per_param
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s0,configs/mod-add/p-97/train-frac-0.2.yaml,0,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s1,configs/mod-add/p-97/train-frac-0.2.yaml,1,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s2,configs/mod-add/p-97/train-frac-0.2.yaml,2,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s3,configs/mod-add/p-97/train-frac-0.2.yaml,3,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s4,configs/mod-add/p-97/train-frac-0.2.yaml,4,0.2,1822,12025.041198464947,409472,0.029367187984685027
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s5,configs/mod-add/p-97/train-frac-0.2.yaml,5,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s6,configs/mod-add/p-97/train-frac-0.2.yaml,6,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s7,configs/mod-add/p-97/train-frac-0.2.yaml,7,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s8,configs/mod-add/p-97/train-frac-0.2.yaml,8,0.2,1881,12414.436056153987,409472,0.030318156201532675
+modadd-trainfrac-ext-modadd_p97_trainfrac0.2-s9,configs/mod-add/p-97/train-frac-0.2.yaml,9,0.2,1881,12414.436056153987,409472,0.030318156201532675

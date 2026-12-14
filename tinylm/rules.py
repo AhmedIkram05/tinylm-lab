@@ -1,55 +1,49 @@
-"""The programme's pre-registered analysis rules and exact-binomial statistics.
+"""Pre-registered rules and binomial statistics. Fixed before looking at data.
 
-These are the registered, decided-before-looking definitions used to classify a
-run. A "metrics row" is any mapping with at least `step`, `train_acc`, `val_acc`;
-each rule reads a run's logged evals (or its final row) as follows:
+Rows have step, train_acc, val_acc at least.
 
-- train-saturated: train_acc >= 0.99 at the final logged eval.
-- generalised: at least `GENERALISED_MIN_EVALS` of the final `SUSTAIN_EVALS` logged
-  evals at val_acc >= 0.9. A single sub-bar eval at the horizon edge does not
-  un-generalise a run: the 31 Oct gate measured a one-eval excursion after thousands
-  of steps at 1.0, so the rule is a majority of the final window. `final_window_min`
-  exposes the excursion (never a hidden correction) and `is_generalised_strict` is
-  the all-three sensitivity reading.
-- grokked: train_acc >= 0.99 while val_acc < 0.5 at one step, then final
-  val_acc >= 0.9.
-- progressed: >= 2 evals at val_acc >= 0.5 before the reference step, where the
-  reference is the first train-saturated eval (the whole run when train never
-  saturates); grokking takes precedence.
-- transition onset: first step whose val correct-count exceeds the chance
-  threshold for >= 2 consecutive evals, the count being round(val_acc * n_val).
-- at-chance: final val correct-count at or below the Binomial(n_val, p) 95th
-  percentile, with p = 1/denominator (the modulus for modadd, else the vocab).
-- the crossing bar: 8 of 10 seeds generalised, the critical-data-size criterion.
-- censoring: the transition step (the first step of a sustained `FINAL_VAL` plateau) is
-  right-censored, so a point is summarised by the *proportion* transitioned (with a
-  Clopper-Pearson interval), the median transition step among the transitioned runs
-  only, and a survival curve - never a mean over a censored sample.
-- the point verdict: >= 8/10 transitioned -> groks; <= 1/10 -> does not grok; otherwise
-  inconclusive (extend that point, never the family). A point with fewer than 10 runs
-  is `insufficient_runs` - the fractions would let a single run decide.
+- train-saturated: train_acc >= 0.99 at final eval.
+- generalised: >= GENERALISED_MIN_EVALS of final SUSTAIN_EVALS at val >= 0.9.
+  Majority of final 3 evals, so one excursion does not "un-generalise".
+- delayed: plateau starts after first train saturation, val < LOW_VAL there.
+  immediate: at/before. unresolved: after, val already > LOW_VAL.
+  transient: plateau exists, final window fails. never/no_train_saturation else.
+- progressed: >= 2 evals at val >= 0.5 before reference (first saturation).
+- onset: first step val count round(val_acc*n_val) beats chance for >= 2 evals.
+- at-chance: final count <= Binomial(n_val, 1/denominator) 95th percentile.
+- crossing bar: 8 of 10 seeds generalised.
+- censoring: transition is right-censored. Proportion (Clopper-Pearson),
+  median among transitioned only, cumulative incidence. Never a mean.
+- point verdict: >= 8/10 groks, <= 1/10 does not, else inconclusive.
+  Fewer than 10 runs: insufficient_runs.
 
-Interpretation only: nothing here trains, writes, or defines the log schema.
+Interpretation only. Nothing here trains or writes.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import statistics
+from collections.abc import Mapping, Sequence
+from itertools import pairwise
 
-from .schema import MetricsRow
+from .schema import MetricsRow, RegistryRow
 from .utils import Config
 
-TRAIN_SATURATION = 0.99  # train_acc bar for "train saturated" / grokking
-LOW_VAL = 0.5  # the "low val" half of the grokking rule
-FINAL_VAL = 0.9  # the "generalised / grokked" val bar
-SUSTAIN_EVALS = 3  # evals in the run-end window the generalised bar is read over
-GENERALISED_MIN_EVALS = (
-    2  # of those, how many must clear FINAL_VAL (one excursion allowed)
-)
-GENERALISED_BAR = 8  # seeds of 10 that must be generalised (critical data size)
-SEEDS_PER_POINT = 10  # the registered point size; a verdict is only claimed at it
-CONF = 0.95  # confidence for the Clopper-Pearson interval
+TRAIN_SATURATION = 0.99  # train bar: saturated / grokking
+DATA_AXES = frozenset({"n_train", "train_frac"})  # critical size only defined on these
+LOW_VAL = 0.5  # low-val half of the delayed rule
+FINAL_VAL = 0.9  # generalised bar
+THRESHOLD_BARS = (0.8, 0.85, 0.9, 0.95, 0.99)  # sensitivity grid for FINAL_VAL
+LOW_VAL_BARS = (0.3, 0.5, 0.7)  # sensitivity grid for LOW_VAL
+DELAY_MIN_EVALS = 1  # plateau after saturation; 1 eval = 100 steps
+SUSTAIN_EVALS = 3  # evals in the run-end window
+GENERALISED_MIN_EVALS = 2  # of those, must clear FINAL_VAL
+GENERALISED_BAR = 8  # seeds of 10 that must generalise
+SEEDS_PER_POINT = 10  # registered point size
+CONF = 0.95  # Clopper-Pearson confidence
+TWIN_PERCENTILE_BAR = 98.3333  # pre-registered twin percentile bar
 
 
 def _bisect(f, lo: float, hi: float, iters: int = 200) -> float:
@@ -69,14 +63,35 @@ def _bisect(f, lo: float, hi: float, iters: int = 200) -> float:
 
 
 def binomial_cdf(k: int, n: int, p: float) -> float:
-    """P(X <= k) for X ~ Binomial(n, p), via math.comb (no scipy)."""
+    """P(X <= k) for Binomial(n, p), in log space.
+
+    lgamma avoids math.comb overflow at large n (n=26713).
+    """
     if k < 0:
         return 0.0
 
     if k >= n:
         return 1.0
 
-    return sum(math.comb(n, i) * (p**i) * ((1.0 - p) ** (n - i)) for i in range(k + 1))
+    if p <= 0.0:
+        return 1.0
+
+    if p >= 1.0:
+        return 0.0
+
+    lg_n = math.lgamma(n + 1)
+    log_p, log_q = math.log(p), math.log1p(-p)
+
+    return sum(
+        math.exp(
+            lg_n
+            - math.lgamma(i + 1)
+            - math.lgamma(n - i + 1)
+            + i * log_p
+            + (n - i) * log_q
+        )
+        for i in range(k + 1)
+    )
 
 
 def p95(n: int, p: float) -> int:
@@ -86,6 +101,50 @@ def p95(n: int, p: float) -> int:
             return k
 
     return n
+
+
+def point_rate(
+    successes: int, n_runs: int, n_configs: int = 1, conf: float = CONF
+) -> tuple[float | None, float | None, float | None]:
+    """(rate, ci_low, ci_high) for one factor value.
+
+    n_configs != 1 spans several configs: runs are not exchangeable, so rate
+    and interval are withheld. n_configs <= 0 means unknown/mixed.
+    """
+    if n_runs <= 0:
+        raise ValueError("n_runs must be positive")
+
+    if n_configs != 1:
+        return None, None, None
+
+    low, high = clopper_pearson(successes, n_runs, conf)
+
+    return successes / n_runs, low, high
+
+
+def config_counts_by_factor(
+    rows: Sequence[Mapping[str, object]], x_factor: str
+) -> dict[str, int]:
+    """Per `str(row.get(x_factor))`, the count of distinct non-empty configs.
+
+    Rows without `x_factor` or without a config value contribute nothing (so the
+    result is `{}` when either column is absent). A factor value is mixed iff
+    count > 1.
+    """
+    configs_by_factor: dict[str, set[str]] = {}
+
+    for row in rows:
+        if x_factor not in row:
+            continue
+
+        config = row.get("config")
+
+        if not config:
+            continue
+
+        configs_by_factor.setdefault(str(row.get(x_factor)), set()).add(str(config))
+
+    return {factor: len(configs) for factor, configs in configs_by_factor.items()}
 
 
 def clopper_pearson(k: int, n: int, conf: float = CONF) -> tuple[float, float]:
@@ -126,20 +185,22 @@ def memorisation_signal(
     return recall_train - recall_val if task == "copy" else None
 
 
-def is_generalised(metrics: list[MetricsRow]) -> bool:
-    """At least `GENERALISED_MIN_EVALS` of the final `SUSTAIN_EVALS` evals at FINAL_VAL.
-
-    The registered primary reading. A single sub-bar eval at the horizon edge - the
-    one-eval excursion the 31 Oct gate measured two seeds hitting after thousands of
-    steps at 1.0 - does not un-generalise a run. `final_window_min` reports that eval
-    and `is_generalised_strict` is the all-three sensitivity reading; both ship, so
-    the amendment does no hidden work.
-    """
+def is_generalised_at(
+    metrics: list[MetricsRow],
+    bar: float = FINAL_VAL,
+    window: int = SUSTAIN_EVALS,
+    min_evals: int = GENERALISED_MIN_EVALS,
+) -> bool:
+    """At least min_evals of the final window evals at bar (default FINAL_VAL)."""
     return (
-        len(metrics) >= SUSTAIN_EVALS
-        and sum(1 for m in metrics[-SUSTAIN_EVALS:] if m["val_acc"] >= FINAL_VAL)
-        >= GENERALISED_MIN_EVALS
+        len(metrics) >= window
+        and sum(1 for m in metrics[-window:] if m["val_acc"] >= bar) >= min_evals
     )
+
+
+def is_generalised(metrics: list[MetricsRow]) -> bool:
+    """The registered reading: `is_generalised_at` at FINAL_VAL."""
+    return is_generalised_at(metrics, FINAL_VAL)
 
 
 def is_generalised_strict(metrics: list[MetricsRow]) -> bool:
@@ -150,42 +211,148 @@ def is_generalised_strict(metrics: list[MetricsRow]) -> bool:
 
 
 def final_window_min(metrics: list[MetricsRow]) -> float | None:
-    """Lowest val_acc in the final `SUSTAIN_EVALS` evals; None for a shorter run.
-
-    The diagnostic that keeps the majority rule honest - it exposes the excursion the
-    rule tolerated rather than letting it disappear into a boolean.
-    """
+    """Lowest val_acc in the final SUSTAIN_EVALS evals; None if shorter."""
     if len(metrics) < SUSTAIN_EVALS:
         return None
 
     return min(m["val_acc"] for m in metrics[-SUSTAIN_EVALS:])
 
 
-def transition_step(metrics: list[MetricsRow]) -> int | None:
-    """First step of a sustained `FINAL_VAL` val plateau - the delayed-transition step.
-
-    This is the onset the censoring rule needs: a run whose val never holds the
-    generalised bar within the horizon has no transition time and is right-censored.
-    It is deliberately NOT `onset_step`, which fires on the first sustained
-    *above-chance* lift - at p=97 with n_val ~ 9000 that lift can be a weak blip
-    thousands of steps before the transition, so it cannot date the transition.
-    """
+def generalisation_index(
+    metrics: list[MetricsRow], bar: float = FINAL_VAL
+) -> int | None:
+    """Index of the first step of a sustained `bar` val plateau; None if never."""
     for i in range(len(metrics) - SUSTAIN_EVALS + 1):
-        if all(m["val_acc"] >= FINAL_VAL for m in metrics[i : i + SUSTAIN_EVALS]):
-            return metrics[i]["step"]
+        if all(m["val_acc"] >= bar for m in metrics[i : i + SUSTAIN_EVALS]):
+            return i
 
     return None
 
 
-def is_grokked(metrics: list[MetricsRow]) -> bool:
-    """train_acc >= 0.99 while val_acc < 0.5 at one step, then final val_acc >= 0.9."""
-    return (
-        any(
-            m["train_acc"] >= TRAIN_SATURATION and m["val_acc"] < LOW_VAL
-            for m in metrics
-        )
-        and metrics[-1]["val_acc"] >= FINAL_VAL
+def transition_step(metrics: list[MetricsRow]) -> int | None:
+    """First step of the first sustained FINAL_VAL plateau.
+
+    First passage: a later dip does not move the onset. transient reports
+    plateau-with-final-failure. This is the onset censoring needs.
+    """
+    i = generalisation_index(metrics)
+
+    return None if i is None else metrics[i]["step"]
+
+
+def transition_sharpness(
+    metrics: list[MetricsRow], low: float = LOW_VAL, bar: float = FINAL_VAL
+) -> tuple[int | None, int | None]:
+    """Steps and evals from last low val eval to the generalisation plateau.
+
+    None when either phase is absent.
+    """
+    gen = generalisation_index(metrics, bar)
+
+    if gen is None:
+        return None, None
+
+    low_index = next(
+        (i for i in range(gen - 1, -1, -1) if metrics[i]["val_acc"] <= low),
+        None,
     )
+
+    if low_index is None:
+        return None, None
+
+    return metrics[gen]["step"] - metrics[low_index]["step"], gen - low_index
+
+
+def max_step_delta(metrics: list[MetricsRow]) -> float | None:
+    """Largest absolute one-eval change in val_acc; None for fewer than two evals."""
+    if len(metrics) < 2:
+        return None
+
+    return max(abs(b["val_acc"] - a["val_acc"]) for a, b in pairwise(metrics))
+
+
+def delayed_status(
+    metrics: list[MetricsRow],
+    low: float = LOW_VAL,
+    bar: float = FINAL_VAL,
+    min_delay_evals: int = DELAY_MIN_EVALS,
+) -> dict:
+    """Classify generalisation timing vs train saturation.
+
+    delayed: plateau starts >= min_delay_evals after first saturated eval, val
+    below low there. immediate: at/before saturation. unresolved: after, but
+    val already above low. transient/never/no_train_saturation otherwise.
+    """
+    sat = train_saturation_index(metrics)
+    gen = generalisation_index(metrics, bar)
+
+    final_generalised = is_generalised_at(metrics, bar)
+
+    if gen is None:
+        status = "never"
+    elif not final_generalised:
+        status = "transient"
+    elif sat is None:
+        status = "no_train_saturation"
+    elif gen <= sat:
+        status = "immediate"
+    elif metrics[sat]["val_acc"] < low and (gen - sat) >= min_delay_evals:
+        status = "delayed"
+    else:
+        status = "unresolved"
+
+    if gen is None or sat is None:
+        delay_evals = None
+        delay_steps = None
+    elif gen <= sat:
+        delay_evals = 0
+        delay_steps = 0
+    else:
+        delay_evals = gen - sat
+        delay_steps = metrics[gen]["step"] - metrics[sat]["step"]
+
+    return {
+        "status": status,
+        "delayed": status == "delayed",
+        "immediate": status == "immediate",
+        "unresolved": status == "unresolved",
+        "transient": status == "transient",
+        "train_sat_index": sat,
+        "train_sat_step": None if sat is None else metrics[sat]["step"],
+        "generalisation_index": gen,
+        "generalisation_step": None if gen is None else metrics[gen]["step"],
+        "val_at_train_sat": None if sat is None else metrics[sat]["val_acc"],
+        "delay_evals": delay_evals,
+        "delay_steps": delay_steps,
+    }
+
+
+def run_factor(
+    cfg: Config, row: RegistryRow, metrics: list[MetricsRow], field: str
+) -> object:
+    """Factor value from the logged run. cfg.seed is stale: the sweep passes --seed."""
+    run_seed = metrics[-1].get("seed", row.get("seed")) if metrics else row.get("seed")
+
+    if isinstance(run_seed, int) and not isinstance(run_seed, bool):
+        cfg = dataclasses.replace(cfg, seed=run_seed)
+
+    if field == "seed":
+        return run_seed
+
+    if field == "steps":
+        return metrics[-1]["step"] if metrics else cfg.steps
+
+    return getattr(cfg, field)
+
+
+def normalised_accuracy(val_acc: float, denominator: int) -> float:
+    """val_acc rescaled: chance 0, perfect 1."""
+    if denominator <= 1:
+        raise ValueError("denominator must be > 1")
+
+    chance = 1.0 / denominator
+
+    return (val_acc - chance) / (1.0 - chance)
 
 
 def train_saturated(metrics: list[MetricsRow]) -> bool:
@@ -194,47 +361,31 @@ def train_saturated(metrics: list[MetricsRow]) -> bool:
 
 
 def train_saturation_index(metrics: list[MetricsRow]) -> int | None:
-    """Index of the first train-saturated eval, else None.
-
-    The single place the train bar is tested; every other saturation read derives
-    from it (`summarise_run` reports the step), so the comparison cannot drift
-    between callers. The *step* is the registered read for the modadd memorisation
-    cells - the train_acc bar is crossed before any transition, so the step, not
-    the boolean, is the quantity.
-    """
+    """Index of first train-saturated eval, else None. The one place the bar is tested."""
     return next(
         (i for i, m in enumerate(metrics) if m["train_acc"] >= TRAIN_SATURATION), None
     )
 
 
 def reference_index(metrics: list[MetricsRow]) -> int:
-    """First train-saturated eval index, else len(metrics).
-
-    Only reached for a NON-grokked run: `is_progressed` returns early when a run
-    grokked, so no "before the grok step" case arises here. When train never
-    saturates, the whole run is in scope.
-    """
+    """First train-saturated eval index, else len(metrics) (whole run)."""
     i = train_saturation_index(metrics)
 
     return len(metrics) if i is None else i
 
 
-def is_progressed(metrics: list[MetricsRow], grokked: bool) -> bool:
-    """>=2 evals at val_acc >= 0.5 before the reference step, grokking takes precedence."""
-    if grokked:
-        return False
-
+def is_progressed(metrics: list[MetricsRow]) -> bool:
+    """>=2 evals at val_acc >= 0.5 before the reference step."""
     ref = reference_index(metrics)
 
     return sum(1 for m in metrics[:ref] if m["val_acc"] >= LOW_VAL) >= 2
 
 
 def onset_step(metrics: list[MetricsRow], n_val: int, threshold: int) -> int | None:
-    """First step whose val correct-count exceeds threshold for >=2 consecutive evals.
+    """First step whose val count exceeds threshold for >=2 consecutive evals.
 
-    The count is the integer `round(val_acc * n_val)` - the same quantity
-    `at_chance` uses - so the strict comparison cannot fire a count early on
-    floating-point noise (e.g. a raw `0.1 * 85` can land just above an integer).
+    Count is round(val_acc*n_val): strict comparison on raw floats can fire
+    early on rounding noise.
     """
     counts = [round(m["val_acc"] * n_val) for m in metrics]
 
@@ -251,21 +402,18 @@ def at_chance(final_val_acc: float, n_val: int, threshold: int) -> bool:
 
 
 def chance_denominator(cfg: Config) -> int:
-    """Chance-floor denominator (an effective support size).
+    """Chance-floor denominator (effective support size).
 
-    `1/vocab_size` for copy, `1/modulus` for a uniform modular operation. A
-    non-uniform answer distribution gets its effective support `1/modal_share`
-    *floored* (modsqsum: floor(1/0.020513) = 48 at p=97), so the Binomial
-    threshold is never set below the share a model could reach by always
-    predicting the modal answer. The import is local so this module stays free of
-    the data/torch layer at import time.
+    Copy: vocab_size. Modular: floor(1/modal_share), floored so the binomial
+    bar never sits below always-predict-modal. Uniform case must floor to the
+    true support (p=211 gives 210.999... in binary).
     """
     if not cfg.is_modular:
         return cfg.vocab_size
 
     from .data import modal_answer_share
 
-    return math.floor(1.0 / modal_answer_share(cfg.task, cfg.modulus))
+    return math.floor(1.0 / modal_answer_share(cfg.task, cfg.modulus) + 1e-9)
 
 
 # --- censoring (onset is right-censored: a run that never transitions has no onset) ---
@@ -275,51 +423,111 @@ DOES_NOT_GROK_FRACTION = 0.1  # <= 0.1 of runs transitioned -> the point does no
 
 
 def transition_summary(
-    transitioned: list[bool], onsets: list[int | None], conf: float = CONF
+    transitioned: list[bool],
+    onsets: list[int | None],
+    conf: float = CONF,
+    n_configs: int = 1,
 ) -> dict:
-    """Per-point censoring summary for one x-factor value.
+    """Per-point censoring summary.
 
-    `transitioned[i]` is the run-level delayed-transition verdict -
-    `transition_step(metrics) is not None`, NOT `is_grokked`. The two genuinely
-    diverge: a run that first clears the bar only in its last one or two evals is
-    `is_grokked` with no sustained plateau, so it has no transition step. §4/§11
-    register the censoring read as the transition step, so `transition_step` is the
-    correct input here. `onsets[i]` is that step (None when unobserved). Onset is
-    right-censored, so the median is taken **among the transitioned runs only** -
-    averaging over a censored sample would silently bias it downward.
+    transitioned uses transition_step (sustained plateau).
+    Median onset among transitioned only (censored sample).
     """
     if len(transitioned) != len(onsets):
         raise ValueError("transitioned and onsets must be the same length")
 
+    if not transitioned:
+        return {
+            "n_runs": 0,
+            "n_transitioned": 0,
+            "proportion": None,
+            "ci_low": None,
+            "ci_high": None,
+            "n_censored": 0,
+            "median_onset": None,
+            "n_onset_observed": 0,
+        }
+
     n_runs = len(transitioned)
     n_transitioned = sum(1 for t in transitioned if t)
     observed = [o for o, t in zip(onsets, transitioned) if t and o is not None]
-    ci_low, ci_high = clopper_pearson(n_transitioned, n_runs)
+    proportion, ci_low, ci_high = point_rate(n_transitioned, n_runs, n_configs, conf)
 
     return {
         "n_runs": n_runs,
         "n_transitioned": n_transitioned,
-        "proportion": n_transitioned / n_runs,
+        "proportion": proportion,
         "ci_low": ci_low,
         "ci_high": ci_high,
-        # a run with no onset reached the horizon without transitioning -> censored
+        # No onset: horizon reached without transitioning, so censored.
         "n_censored": sum(1 for o in onsets if o is None),
         "median_onset": statistics.median(observed) if observed else None,
         "n_onset_observed": len(observed),
     }
 
 
-def classify_transition(n_transitioned: int, n_runs: int) -> str:
-    """The point verdict: groks | does_not_grok | inconclusive | insufficient_runs.
+def delayed_summary(
+    statuses: list[str],
+    steps: list[int | None],
+    conf: float = CONF,
+    n_configs: int = 1,
+) -> dict:
+    """Per-point summary of delayed (sub-RQ event). Median among delayed only."""
+    if len(statuses) != len(steps):
+        raise ValueError("statuses and steps must be the same length")
 
-    §4 states the rule in counts over a 10-seed point (>= 8 groks, <= 1 does not
-    grok); cutting at the fractions 0.8/0.1 reproduces those counts exactly at
-    n_runs = 10. Below 10 the fractions would let a single run decide (1/1 reads
-    "groks"), which no one-seed gate row can support, so those return
-    `insufficient_runs`.
+    if not statuses:
+        return {
+            "n_runs": 0,
+            "n_delayed": 0,
+            "proportion_delayed": None,
+            "ci_low_delayed": None,
+            "ci_high_delayed": None,
+            "n_delayed_observed": 0,
+            "median_delayed_onset": None,
+            "n_immediate": 0,
+            "n_unresolved": 0,
+            "n_transient": 0,
+            "n_never": 0,
+            "n_no_train_saturation": 0,
+        }
+
+    n_runs = len(statuses)
+    n_delayed = sum(1 for s in statuses if s == "delayed")
+    observed = [
+        step
+        for status, step in zip(statuses, steps, strict=True)
+        if status == "delayed" and step is not None
+    ]
+    proportion, ci_low, ci_high = point_rate(n_delayed, n_runs, n_configs, conf)
+
+    return {
+        "n_runs": n_runs,
+        "n_delayed": n_delayed,
+        "proportion_delayed": proportion,
+        "ci_low_delayed": ci_low,
+        "ci_high_delayed": ci_high,
+        "n_delayed_observed": len(observed),
+        "median_delayed_onset": statistics.median(observed) if observed else None,
+        "n_immediate": sum(1 for s in statuses if s == "immediate"),
+        "n_unresolved": sum(1 for s in statuses if s == "unresolved"),
+        "n_transient": sum(1 for s in statuses if s == "transient"),
+        "n_never": sum(1 for s in statuses if s == "never"),
+        "n_no_train_saturation": sum(1 for s in statuses if s == "no_train_saturation"),
+    }
+
+
+def classify_transition(n_transitioned: int, n_runs: int, n_configs: int = 1) -> str:
+    """Point verdict: groks | does_not_grok | inconclusive | insufficient_runs | mixed_configs.
+
+    0.8/0.1 fractions reproduce >=8/<=1 counts at 10 runs. Below 10, fractions
+    let one run decide, so insufficient_runs.
     """
     if n_runs <= 0:
         raise ValueError("n_runs must be positive")
+
+    if n_configs != 1:
+        return "mixed_configs"
 
     if n_runs < SEEDS_PER_POINT:
         return "insufficient_runs"
@@ -335,13 +543,24 @@ def classify_transition(n_transitioned: int, n_runs: int) -> str:
     return "inconclusive"
 
 
-def survival_curve(onsets: list[int | None], steps: list[int]) -> list[dict]:
-    """Runs transitioned *by* each step (onset <= step); unobserved onsets excluded.
+def sustained_incidence_curve(
+    onsets: list[int | None],
+    steps: list[int],
+    transitioned: list[bool] | None = None,
+) -> list[dict]:
+    """Cumulative incidence of sustained transition by step.
 
-    The survival-style panel: it shows how many runs transitioned and when, without
-    hiding the runs the horizon censored. Each row also carries `n_runs`, so the
-    fraction is derivable.
+    transitioned=False removes the run's event. No onset: right-censored.
     """
+    if transitioned is not None:
+        if len(transitioned) != len(onsets):
+            raise ValueError("transitioned and onsets must be the same length")
+
+        onsets = [
+            onset if flag else None
+            for onset, flag in zip(onsets, transitioned, strict=True)
+        ]
+
     n_runs = len(onsets)
 
     return [
@@ -358,19 +577,17 @@ def survival_curve(onsets: list[int | None], steps: list[int]) -> list[dict]:
 
 
 def summarise_run(metrics: list[MetricsRow], n_val: int, threshold: int) -> dict:
-    """Every per-run registered verdict, derived once for both evidence CLIs.
-
-    `analyse.py` and `registry_to_csv.py` must agree numerically on the same run,
-    and a rule change must land in one place, so the derivation lives here.
-    `threshold` is the at-chance cut from `p95(n_val, 1 / chance_denominator(cfg))`;
-    it is passed in because computing it needs a Config this module does not hold.
-    """
+    """Every per-run verdict, derived once. threshold is p95(n_val, 1/denominator)."""
     transition = transition_step(metrics)
     sat_index = train_saturation_index(metrics)
+    timing = delayed_status(metrics)
+    sharpness_steps, _ = transition_sharpness(metrics)
+    generalised = is_generalised(metrics)
+    # Plateau that later collapses still transitioned=false here.
+    transitioned = transition is not None and generalised
 
     return {
-        "grokked": is_grokked(metrics),
-        "generalised": is_generalised(metrics),
+        "generalised": generalised,
         "generalised_strict": is_generalised_strict(metrics),
         "final_window_min": final_window_min(metrics),
         "train_saturated": train_saturated(metrics),
@@ -378,10 +595,21 @@ def summarise_run(metrics: list[MetricsRow], n_val: int, threshold: int) -> dict
         "train_saturation_step": (
             None if sat_index is None else metrics[sat_index]["step"]
         ),
+        "val_acc_at_train_sat": timing["val_at_train_sat"],
+        "generalisation_step": timing["generalisation_step"],
+        "delayed_status": timing["status"],
+        "delayed": timing["delayed"],
+        "immediate": timing["immediate"],
+        "unresolved": timing["unresolved"],
+        "transient": timing["transient"],
+        "delay_evals": timing["delay_evals"],
+        "delay_steps": timing["delay_steps"],
+        "transition_sharpness_steps": sharpness_steps,
+        "max_step_delta": max_step_delta(metrics),
         "onset_step": onset_step(metrics, n_val, threshold),
         "at_chance": at_chance(metrics[-1]["val_acc"], n_val, threshold),
         "transition_step": transition,
-        "transitioned": transition is not None,
-        # no transition within the horizon -> right-censored, not "no transition"
+        "transitioned": transitioned,
+        # No onset = censored. Transient (onset then falls) is a competing event.
         "censored": transition is None,
     }

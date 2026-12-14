@@ -1,0 +1,4 @@
+# Random split matched to the held-out operand split on train and val sizes.
+entries:
+  - {config: configs/mod-add/p-97/split/random-matched_n-train-7081.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 3600

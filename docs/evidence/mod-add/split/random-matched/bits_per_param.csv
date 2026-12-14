@@ -1,0 +1,11 @@
+run_id,config,seed,train_frac,memorised_pairs,bits_total,params,bits_per_param
+modadd-split-matched-modadd_p97_split_matched_n7081-s0,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,0,0.7526,4758,31402.385303126353,409472,0.07668994535188328
+modadd-split-matched-modadd_p97_split_matched_n7081-s1,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,1,0.7526,7081,46733.98283552705,409472,0.11413230412708818
+modadd-split-matched-modadd_p97_split_matched_n7081-s2,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,2,0.7526,7081,46733.98283552705,409472,0.11413230412708818
+modadd-split-matched-modadd_p97_split_matched_n7081-s3,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,3,0.7526,7081,46733.98283552705,409472,0.11413230412708818
+modadd-split-matched-modadd_p97_split_matched_n7081-s4,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,4,0.7526,7081,46733.98283552705,409472,0.11413230412708818
+modadd-split-matched-modadd_p97_split_matched_n7081-s5,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,5,0.7526,7081,46733.98283552705,409472,0.11413230412708818
+modadd-split-matched-modadd_p97_split_matched_n7081-s6,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,6,0.7526,1770,11681.845730671217,409472,0.02852904650542947
+modadd-split-matched-modadd_p97_split_matched_n7081-s7,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,7,0.7526,7081,46733.98283552705,409472,0.11413230412708818
+modadd-split-matched-modadd_p97_split_matched_n7081-s8,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,8,0.7526,7081,46733.98283552705,409472,0.11413230412708818
+modadd-split-matched-modadd_p97_split_matched_n7081-s9,configs/mod-add/p-97/split/random-matched_n-train-7081.yaml,9,0.7526,7081,46733.98283552705,409472,0.11413230412708818

@@ -1,0 +1,5 @@
+task,n_seeds,n_unique_seeds,n_configs,mixed_configs,n_generalised,rate,ci_low,ci_high,n_runs,n_delayed,proportion_delayed,ci_low_delayed,ci_high_delayed,n_delayed_observed,median_delayed_onset,n_immediate,n_unresolved,n_transient,n_never,n_no_train_saturation
+modadd,10,10,3,True,10,,,,10,10,,,,10,14900.0,0,0,0,0,0
+modcubic,10,10,2,True,0,,,,10,0,,,,0,,0,0,0,10,0
+modsqsum,10,10,3,True,8,,,,10,7,,,,7,16000,0,1,0,2,0
+modsub,10,10,3,True,0,,,,10,0,,,,0,,0,0,0,10,0
