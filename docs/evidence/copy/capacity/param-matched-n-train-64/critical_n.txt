@@ -1,0 +1,32 @@
+Critical value: not reported.
+At least one tested n_layers value combines runs from different configs, so a single crossing would mix unlike runs. Compare the configs separately in analysis.csv.
+
+How to read this file
+- Sustained rule for a tested value: at least 10 unique seeds, a generalised rate of at least 80%, and a single config at that value.
+- Plateau: 3 consecutive validation accuracies >= 0.9. The plateau start is the first of those evaluations.
+- Timing labels are mutually exclusive. Transient and Never are decided first; Delayed, Immediate, Unresolved and No train saturation are used only for runs that are generalised in the final evaluations.
+- Generalised: sustained generalisation in the final evaluations (at least 2 of the last 3 validation accuracies are >= 0.9). This is an endpoint outcome.
+- Delayed: the plateau begins after train accuracy first saturates (>= 0.99), while validation accuracy at saturation is still below 0.5.
+- Immediate: the plateau begins at or before train saturation.
+- Unresolved: the plateau begins after train saturation, but validation accuracy at saturation is already >= 0.5, so a delayed plateau cannot be established.
+- Transient: a plateau was reached at some point, but the final evaluations are not generalised.
+- Never: no plateau by the end of training, even if the final evaluations happen to meet the generalised rule above.
+- No train saturation: the run generalised at the end, but train accuracy never reached 0.99, so plateau timing cannot be compared with saturation.
+- Median delayed onset is the median plateau step over delayed runs only (a step on the training timeline, not a duration since saturation); when there are no delayed runs it is reported as not applicable.
+
+Mixed configs at one tested value, so no trend or crossing is interpreted. Compare the configs directly.
+
+By tested value
+  n_layers=1: generalised in 0 unique-seed runs; rate not shown (2 configs mixed at this value); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.5102, standard deviation 0.1956, spread (max-min) 0.5883
+    note: timing counts pool all configs at this value
+  n_layers=4: generalised in 0 unique-seed runs; rate not shown (2 configs mixed at this value); counted once per unique seed
+    timing: delayed 0, immediate 0, unresolved 0, transient 0, never 10
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.7025, standard deviation 0.1174, spread (max-min) 0.3807
+    note: timing counts pool all configs at this value
+
+Scaling fit
+Data-scaling exponent: not applicable. n_layers is not an amount of training data, so no data-scaling exponent is reported for this axis.

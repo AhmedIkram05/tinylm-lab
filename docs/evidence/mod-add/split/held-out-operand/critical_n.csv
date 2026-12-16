@@ -1,0 +1,2 @@
+holdout_operand_min,n_seeds,n_unique_seeds,n_configs,mixed_configs,n_generalised,rate,ci_low,ci_high,n_runs,n_delayed,proportion_delayed,ci_low_delayed,ci_high_delayed,n_delayed_observed,median_delayed_onset,n_immediate,n_unresolved,n_transient,n_never,n_no_train_saturation
+73,10,10,1,False,0,0.0,0.0,0.3084971078187607,10,0,0.0,0.0,0.3084971078187607,0,,0,0,1,9,0

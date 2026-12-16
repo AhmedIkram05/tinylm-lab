@@ -1,0 +1,33 @@
+First tested d_model meeting the sustained rule: 64. It is at the lowest tested value (d_model=64); there is no lower neighbour, so the boundary is not bounded below. Reading from low to high, the sustained rule is met at 128, then not met at the next tested value, 256, so that change lies between 128 and 256. d_model is a non-data axis (not an amount of training data), so this is a threshold in d_model, not a critical data size.
+
+How to read this file
+- Sustained rule for a tested value: at least 10 unique seeds, a generalised rate of at least 80%, and a single config at that value.
+- Plateau: 3 consecutive validation accuracies >= 0.9. The plateau start is the first of those evaluations.
+- Timing labels are mutually exclusive. Transient and Never are decided first; Delayed, Immediate, Unresolved and No train saturation are used only for runs that are generalised in the final evaluations.
+- Generalised: sustained generalisation in the final evaluations (at least 2 of the last 3 validation accuracies are >= 0.9). This is an endpoint outcome.
+- Delayed: the plateau begins after train accuracy first saturates (>= 0.99), while validation accuracy at saturation is still below 0.5.
+- Immediate: the plateau begins at or before train saturation.
+- Unresolved: the plateau begins after train saturation, but validation accuracy at saturation is already >= 0.5, so a delayed plateau cannot be established.
+- Transient: a plateau was reached at some point, but the final evaluations are not generalised.
+- Never: no plateau by the end of training, even if the final evaluations happen to meet the generalised rule above.
+- No train saturation: the run generalised at the end, but train accuracy never reached 0.99, so plateau timing cannot be compared with saturation.
+- Median delayed onset is the median plateau step over delayed runs only (a step on the training timeline, not a duration since saturation); when there are no delayed runs it is reported as not applicable.
+
+Trend: the generalised rate never rises as d_model increases. The only change is from d_model=128 (rate 1.00) to d_model=256 (rate 0.40).
+
+By tested value
+  d_model=64: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 9, unresolved 1, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.9866, standard deviation 0.0223, spread (max-min) 0.0747
+  d_model=128: generalised 10 of 10 unique seeds (rate 1.00; 95% confidence interval [0.6915, 1.0000]); counted once per unique seed
+    timing: delayed 0, immediate 9, unresolved 1, transient 0, never 0
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.9846, standard deviation 0.0182, spread (max-min) 0.0575
+  d_model=256: generalised 4 of 10 unique seeds (rate 0.40; 95% confidence interval [0.1216, 0.7376]); counted once per unique seed
+    timing: delayed 0, immediate 2, unresolved 2, transient 0, never 6
+    median delayed onset: not applicable (no delayed runs)
+    final validation accuracy: mean 0.7881, standard deviation 0.1890, spread (max-min) 0.4526
+
+Scaling fit
+Data-scaling exponent: not applicable. d_model is not an amount of training data, so no data-scaling exponent is reported for this axis.

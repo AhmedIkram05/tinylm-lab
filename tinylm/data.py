@@ -3,32 +3,52 @@
 from __future__ import annotations
 
 import itertools
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 
 import numpy as np
 import torch
 
-from .utils import Config
+from .utils import MODULAR_TASKS, Config
 
-PROBE_SIZE = 128  # fixed train-subset probe cap; never the live batch
-COMMON_VAL_SIZE = 512  # size-independent val pool under common_val
+PROBE_SIZE = 128
+COMMON_VAL_SIZE = 512
+
+MODULAR_OPS: dict[str, Callable[[int, int, int], int]] = {
+    "modadd": lambda a, b, p: (a + b) % p,
+    "modsqsum": lambda a, b, p: (a * a + b * b) % p,
+    "modsub": lambda a, b, p: (a - b) % p,
+    "modcubic": lambda a, b, p: (a * a * a + a * b * b + b) % p,
+}
+
+
+@cache
+def modal_answer_share(task: str, modulus: int) -> float:
+    """Largest single-answer probability/share over the ordered-pair pool.
+
+    1/modulus when answers are uniform. Otherwise larger (modsqsum modal answer
+    ~2x uniform at p=97), so consumers use 1/share as the chance support.
+    """
+    counts = Counter(
+        MODULAR_OPS[task](a, b, modulus) for a in range(modulus) for b in range(modulus)
+    )
+
+    return max(counts.values()) / (modulus * modulus)
 
 
 @dataclass
 class Splits:
     train: torch.Tensor  # (n_train, seq_len) long
     val: torch.Tensor  # (n_val, seq_len) long
-    train_probe: (
-        torch.Tensor
-    )  # (min(PROBE_SIZE, n_train), seq_len) long, fixed train subset
-    # Key type is task-dependent: copy holds period-length token tuples, modadd holds
-    # ordered (a, b) operand pairs - check cfg.task before assuming token tuples.
+    train_probe: torch.Tensor
     train_patterns: set[tuple[int, ...]]
     val_patterns: set[tuple[int, ...]]
 
 
 def _has_true_period(pattern: tuple[int, ...], period: int) -> bool:
-    """True when ``pattern``'s period is exactly ``period``, not a divisor of it."""
+    """True when period is exactly `period`, not a divisor of it."""
     if len(set(pattern)) == 1:
         return False  # period 1
 
@@ -39,44 +59,117 @@ def _has_true_period(pattern: tuple[int, ...], period: int) -> bool:
     return True
 
 
-def _expand(pattern: tuple[int, ...], seq_len: int) -> list[int]:
-    assert seq_len % len(pattern) == 0, (
-        "seq_len must be a multiple of the pattern length"
+def _mobius(n: int) -> int:
+    """Möbius function mu(n): 0 if not squarefree, else (-1)^(distinct primes)."""
+    if n == 1:
+        return 1
+
+    primes = 0
+    m = n
+    p = 2
+    while p * p <= m:
+        if m % p == 0:
+            primes += 1
+            m //= p
+            if m % p == 0:
+                return 0
+        p += 1 if p == 2 else 2
+    if m > 1:
+        primes += 1
+
+    return -1 if primes % 2 else 1
+
+
+def _true_period_count(vocab_size: int, period: int) -> int:
+    """Number of `_has_true_period` patterns, via Möbius over divisors of `period`."""
+    if period == 1:
+        return 0
+
+    return sum(
+        _mobius(period // d) * vocab_size**d
+        for d in range(1, period + 1)
+        if period % d == 0
     )
 
-    return list(pattern) * (seq_len // len(pattern))
+
+def _sample_true_period_order(
+    rng: np.random.Generator, vocab_size: int, period: int, need: int
+) -> list[tuple[int, ...]]:
+    """Rejection-sample `need` true-period patterns in draw order.
+
+    Avoids materialising the full vocab_size**period pool.
+    """
+    count = _true_period_count(vocab_size, period)
+    if count < need:
+        raise ValueError(f"not enough period-{period} patterns: {count} < {need}")
+
+    if need > count // 2 and count * (56 + 8 * period) <= 256_000_000:
+        valid = [
+            p
+            for p in itertools.product(range(vocab_size), repeat=period)
+            if _has_true_period(p, period)
+        ]
+
+        return [valid[i] for i in rng.permutation(len(valid))[:need]]
+
+    selected: list[tuple[int, ...]] = []
+    seen: set[tuple[int, ...]] = set()
+
+    while len(selected) < need:
+        batch = rng.integers(0, vocab_size, size=(8192, period))
+        for row in batch:
+            tup = tuple(int(x) for x in row)
+            if tup not in seen and _has_true_period(tup, period):
+                seen.add(tup)
+                selected.append(tup)
+                if len(selected) == need:
+                    break
+
+    return selected
+
+
+def pattern_to_sequence(cfg: Config, pattern: tuple[int, ...]) -> list[int]:
+    """Tokens for one pattern. Copy repeats it seq_len//period times. Modular: [a, +, b, =, f(a,b)%p]."""
+    if cfg.task in MODULAR_TASKS:
+        a, b = pattern
+        p = cfg.modulus
+
+        return [a, p, b, p + 1, MODULAR_OPS[cfg.task](a, b, p)]
+
+    return list(pattern) * (cfg.seq_len // cfg.period)
 
 
 def _copy_splits(cfg: Config) -> Splits:
     rng = np.random.default_rng(cfg.seed)
-    valid = [
-        p
-        for p in itertools.product(range(cfg.vocab_size), repeat=cfg.period)
-        if _has_true_period(p, cfg.period)
-    ]
     probe_size = min(PROBE_SIZE, cfg.n_train)
-    # under common_val the val pool is the fixed COMMON_VAL_SIZE, not cfg.n_val
     n_val = COMMON_VAL_SIZE if cfg.common_val else cfg.n_val
+    need = (
+        n_val + max(cfg.n_train, probe_size) if cfg.common_val else cfg.n_train + n_val
+    )
 
-    if len(valid) < cfg.n_train + n_val:
-        raise ValueError(
-            f"not enough period-{cfg.period} patterns: {len(valid)} < {cfg.n_train + n_val}"
-        )
+    if cfg.vocab_size**cfg.period <= 1_000_000:
+        valid = [
+            p
+            for p in itertools.product(range(cfg.vocab_size), repeat=cfg.period)
+            if _has_true_period(p, cfg.period)
+        ]
 
-    order = [valid[i] for i in rng.permutation(len(valid))]
+        if len(valid) < cfg.n_train + n_val:
+            raise ValueError(
+                f"not enough period-{cfg.period} patterns: {len(valid)} < {cfg.n_train + n_val}"
+            )
+
+        order = [valid[i] for i in rng.permutation(len(valid))[:need]]
+    else:
+        order = _sample_true_period_order(rng, cfg.vocab_size, cfg.period, need)
 
     if cfg.common_val:
-        # size-independent split: val is a fixed first window and train starts at the
-        # same index for every size, so val is identical across sizes and the train
-        # sets are strictly nested (train64 ⊂ train256 ⊂ train512 ⊂ train1024)
         val_patterns = set(order[:n_val])
         train_patterns = set(order[n_val : n_val + cfg.n_train])
-        # representative probe: the first probe_size SELECTED train patterns (a random
-        # draw via the shuffled order), sorted into the tensor like train/val are. It is
-        # a random sample of the train distribution and identical across sizes >= PROBE_SIZE
+
         probe = torch.tensor(
             [
-                _expand(p, cfg.seq_len)
+                pattern_to_sequence(cfg, p)
                 for p in sorted(order[n_val : n_val + probe_size])
             ],
             dtype=torch.long,
@@ -85,28 +178,23 @@ def _copy_splits(cfg: Config) -> Splits:
         chosen = order[: cfg.n_train + n_val]
         train_patterns = set(chosen[: cfg.n_train])
         val_patterns = set(chosen[cfg.n_train :])
-        probe = None  # the frozen default path: train[:probe_size] below
 
-    assert train_patterns.isdisjoint(val_patterns), (
-        "train/val pattern sets must be disjoint"
-    )
+        probe = torch.tensor(
+            [pattern_to_sequence(cfg, p) for p in sorted(order[:probe_size])],
+            dtype=torch.long,
+        )
 
     train_tokens = {t for p in train_patterns for t in p}
     if train_tokens != set(range(cfg.vocab_size)):
-        # ValueError (not a bare assert) so the message survives -O and reaches the
-        # sweep runner's stderr_tail
         missing = sorted(set(range(cfg.vocab_size)) - train_tokens)
         raise ValueError(f"vocab coverage: tokens {missing} missing from training")
 
     train = torch.tensor(
-        [_expand(p, cfg.seq_len) for p in sorted(train_patterns)], dtype=torch.long
+        [pattern_to_sequence(cfg, p) for p in sorted(train_patterns)], dtype=torch.long
     )
     val = torch.tensor(
-        [_expand(p, cfg.seq_len) for p in sorted(val_patterns)], dtype=torch.long
+        [pattern_to_sequence(cfg, p) for p in sorted(val_patterns)], dtype=torch.long
     )
-
-    if probe is None:
-        probe = train[:probe_size]
 
     return Splits(
         train=train,
@@ -118,50 +206,76 @@ def _copy_splits(cfg: Config) -> Splits:
 
 
 def _modadd_splits(cfg: Config) -> Splits:
-    """Modular-arithmetic splits: sequences [a, PLUS, b, EQ, (a+b) % p], T=5.
+    """Modular splits [a, +, b, =, f(a,b)%p], ordered pairs (mirrors share answers).
 
-    Pairs are ORDERED, so (a, b) != (b, a): commutativity means a pair and its
-    mirror share an answer, which is standard random-fraction grokking design
-    (Power et al.), not a leak - logged, not "fixed".
+    holdout_operand_min=k: train a<k (all b), val a>=k. Every value still in
+    train as b, so this tests extrapolation, not unseen tokens.
     """
-    p = cfg.modulus
+    modulus = cfg.modulus
     rng = np.random.default_rng(cfg.seed)
-    pairs = [(a, b) for a in range(p) for b in range(p)]
+    pairs = [(a, b) for a in range(modulus) for b in range(modulus)]
 
     if cfg.n_train + cfg.n_val > len(pairs):
         raise ValueError(
             f"not enough ordered pairs: {len(pairs)} < {cfg.n_train + cfg.n_val}"
         )
 
-    perm = rng.permutation(len(pairs))
-    train_patterns = {pairs[i] for i in perm[: cfg.n_train]}
-    val_patterns = {pairs[i] for i in perm[cfg.n_train : cfg.n_train + cfg.n_val]}
-
-    assert train_patterns.isdisjoint(val_patterns), (
-        "train/val pair sets must be disjoint"
-    )
-
-    def seq(pair: tuple[int, int]) -> list[int]:
-        a, b = pair
-
-        return [a, p, b, p + 1, (a + b) % p]
-
-    train = torch.tensor([seq(pr) for pr in sorted(train_patterns)], dtype=torch.long)
-    val = torch.tensor([seq(pr) for pr in sorted(val_patterns)], dtype=torch.long)
+    train_patterns: set[tuple[int, ...]]
+    val_patterns: set[tuple[int, ...]]
     probe_size = min(PROBE_SIZE, cfg.n_train)
+    shuffled_probe: list[tuple[int, ...]] | None = None
+
+    if cfg.holdout_operand_min is not None:
+        k = cfg.holdout_operand_min
+        train_patterns = {(a, b) for a in range(k) for b in range(modulus)}
+        val_patterns = {(a, b) for a in range(k, modulus) for b in range(modulus)}
+
+        choices = rng.choice(sorted(train_patterns), size=probe_size, replace=False)
+        shuffled_probe = sorted(tuple(int(x) for x in row) for row in choices)
+    else:
+        perm = rng.permutation(len(pairs))
+        train_patterns = {pairs[i] for i in perm[: cfg.n_train]}
+        val_patterns = {pairs[i] for i in perm[cfg.n_train : cfg.n_train + cfg.n_val]}
+
+        shuffled_probe = [pairs[i] for i in perm[:probe_size]]
+
+    train = torch.tensor(
+        [pattern_to_sequence(cfg, pr) for pr in sorted(train_patterns)],
+        dtype=torch.long,
+    )
+    val = torch.tensor(
+        [pattern_to_sequence(cfg, pr) for pr in sorted(val_patterns)],
+        dtype=torch.long,
+    )
+    probe = (
+        torch.tensor(
+            [pattern_to_sequence(cfg, pr) for pr in sorted(shuffled_probe)],
+            dtype=torch.long,
+        )
+        if shuffled_probe is not None
+        else train[:probe_size]
+    )
 
     return Splits(
         train=train,
         val=val,
-        train_probe=train[:probe_size],
+        train_probe=probe,
         train_patterns=train_patterns,
         val_patterns=val_patterns,
     )
 
 
+def eval_val_size(cfg: Config) -> int:
+    """Actual val size: COMMON_VAL_SIZE under common_val (copy path), else n_val."""
+    if cfg.common_val and not cfg.is_modular:
+        return COMMON_VAL_SIZE
+
+    return cfg.n_val
+
+
 def generate_splits(cfg: Config) -> Splits:
     """Generate train/val/probe splits for the configured task."""
-    if cfg.task == "modadd":
+    if cfg.task in MODULAR_TASKS:
         return _modadd_splits(cfg)
 
     return _copy_splits(cfg)

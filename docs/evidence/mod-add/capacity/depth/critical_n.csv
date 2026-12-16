@@ -1,0 +1,4 @@
+n_layers,n_seeds,n_unique_seeds,n_configs,mixed_configs,n_generalised,rate,ci_low,ci_high,n_runs,n_delayed,proportion_delayed,ci_low_delayed,ci_high_delayed,n_delayed_observed,median_delayed_onset,n_immediate,n_unresolved,n_transient,n_never,n_no_train_saturation
+1,10,10,1,False,10,1.0,0.6915028921812363,1.0,10,9,0.9,0.5549838829718006,0.9974714214555382,9,3800,0,1,0,0,0
+2,10,10,1,False,10,1.0,0.6915028921812363,1.0,10,10,1.0,0.6915028921812363,1.0,10,5750.0,0,0,0,0,0
+4,10,10,1,False,10,1.0,0.6915028921812363,1.0,10,10,1.0,0.6915028921812363,1.0,10,9650.0,0,0,0,0,0

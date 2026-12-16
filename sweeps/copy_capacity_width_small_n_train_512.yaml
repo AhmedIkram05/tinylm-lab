@@ -1,0 +1,6 @@
+# Low widths only. This covers the low capacity end at n=512.
+entries:
+  - {config: configs/copy/capacity/width/d-model-8.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/capacity/width/d-model-16.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/copy/capacity/width/d-model-32.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 900

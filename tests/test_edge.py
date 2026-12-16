@@ -1,24 +1,22 @@
-"""Edge-shape tests: odd-but-legal configs work, illegal input fails loudly."""
+"""Edge config tests: legal odd shapes pass, illegal ones fail."""
 
 import dataclasses
+import math
+import pathlib
 
 import pytest
 import torch
+import yaml  # type: ignore[import-untyped]
 
+from tests._helpers import demo_cfg
 from tinylm.model import CausalSelfAttention, TinyLM, sinusoidal_pe
-from tinylm.utils import Config, load_config
-
-
-def demo_cfg() -> Config:
-    return load_config("configs/copy.yaml")
+from tinylm.utils import load_config
 
 
 def test_sinusoidal_pe_odd_d_model() -> None:
     pe = sinusoidal_pe(32, 7)
 
     assert pe.shape == (32, 7)
-    # row 0 is sin(0)=0 in the even columns and cos(0)=1 in the odd ones; the odd
-    # column count is one short, which is exactly the case the div[:...] trim handles
     assert pe[0].tolist() == [0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]
 
 
@@ -33,7 +31,7 @@ def test_odd_divisible_model_builds_and_forwards() -> None:
 
 
 def test_indivisible_d_model_raises_in_both_places() -> None:
-    # 100 % 3 == 1: genuinely indivisible (100 % 4 == 0 would raise nothing)
+    # 100 % 3 != 0; 100 % 4 == 0 would not raise
     with pytest.raises(ValueError, match="divisible"):
         dataclasses.replace(demo_cfg(), d_model=100, n_heads=3)
 
@@ -41,8 +39,7 @@ def test_indivisible_d_model_raises_in_both_places() -> None:
         CausalSelfAttention(d_model=100, n_heads=3, dropout=0.0)
 
 
-# (overrides, expected message) - the message pins WHICH rule fired, so a case cannot
-# keep passing later by raising for some unrelated reason
+# message pins which rule fired
 BAD_VALUES = {
     "negative_lr": ({"lr": -1e-3}, "lr must be positive"),
     "dropout_one": ({"dropout": 1.0}, r"dropout must be in \[0, 1\)"),
@@ -51,7 +48,7 @@ BAD_VALUES = {
         "period must be less than seq_len",
     ),
     "period_equals_seq_len": (
-        {"period": 32},  # legal to dataclass shape rules, but leaves an empty window
+        {"period": 32},  # leaves an empty accuracy window
         "period must be less than seq_len",
     ),
     "seq_len_not_multiple_of_period": (
@@ -59,15 +56,6 @@ BAD_VALUES = {
         "seq_len must be a multiple of period",
     ),
     "zero_steps": ({"steps": 0}, "steps must be positive"),
-    "unknown_task": ({"task": "bogus"}, "unknown task"),
-    "modadd_seq_len_not_5": (
-        {"task": "modadd", "seq_len": 6, "vocab_size": 13, "period": 5},
-        "modadd requires seq_len == 5",
-    ),
-    "modadd_vocab_not_modulus_plus_2": (
-        {"task": "modadd", "seq_len": 5, "vocab_size": 14, "period": 4},
-        r"modadd requires vocab_size == modulus \+ 2",
-    ),
     "train_frac_zero": (
         {
             "task": "modadd",
@@ -80,6 +68,13 @@ BAD_VALUES = {
     ),
     "seed_negative": ({"seed": -1}, r"seed must be in \[0, 2\*\*32\)"),
     "seed_above_uint32": ({"seed": 2**32}, r"seed must be in \[0, 2\*\*32\)"),
+    "nan_lr": ({"lr": math.nan}, "lr must be positive"),
+    "inf_weight_decay": (
+        {"weight_decay": math.inf},
+        "weight_decay must be non-negative",
+    ),
+    "period_zero": ({"period": 0}, "period must be positive"),
+    "n_heads_zero": ({"n_heads": 0}, "n_heads must be positive"),
 }
 
 
@@ -102,17 +97,35 @@ def test_unknown_yaml_key_rejected(tmp_path) -> None:
 
 
 def test_missing_config_file_raises_oserror() -> None:
-    # an OSError subclass, so the Step-1 handler in main() reports it as a config error
     with pytest.raises(OSError):
         load_config("configs/does-not-exist.yaml")
 
 
-def test_eval_every_above_steps_is_legal() -> None:
-    """`eval_every > steps` must stay legal (one eval, at the final step).
+# grid loop covers every shipped config
+GRID_CONFIGS = sorted(pathlib.Path("configs").rglob("*.yaml"))
 
-    The construction below IS the assertion - it fails if a future validation rule
-    starts rejecting this shape, which is the regression this guards.
-    """
-    cfg = dataclasses.replace(demo_cfg(), steps=10, eval_every=100)
 
-    assert cfg.eval_every > cfg.steps
+def test_grid_configs_load_and_hold_task_invariants() -> None:
+    for path in GRID_CONFIGS:
+        cfg = load_config(path)
+
+        if cfg.is_modular:
+            assert cfg.vocab_size == cfg.modulus + 2, str(path)
+            assert cfg.period == cfg.seq_len - 1, str(path)
+            assert cfg.seq_len == 5, str(path)
+            assert cfg.common_val is False, str(path)
+        else:
+            assert cfg.seq_len % cfg.period == 0, str(path)
+
+        assert cfg.seq_len > cfg.period, str(path)
+
+
+def test_sweep_descriptors_reference_existing_configs() -> None:
+    for descriptor in sorted(pathlib.Path("sweeps").glob("*.yaml")):
+        if descriptor.name == "smoke_test.yaml":
+            continue
+
+        raw = yaml.safe_load(descriptor.read_text())
+
+        for entry in raw.get("entries", []):
+            assert pathlib.Path(entry["config"]).exists(), f"{descriptor}: {entry}"

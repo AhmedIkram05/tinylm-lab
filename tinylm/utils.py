@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 import numpy as np
 import torch
-import yaml  # type: ignore[import-untyped]
+import yaml
+
+MODULAR_TASKS = ("modadd", "modsub", "modsqsum", "modcubic")
+
+
+def _is_finite_number(v: object) -> bool:
+    try:
+        return math.isfinite(v)
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 @dataclass
@@ -20,10 +30,11 @@ class Config:
     period: int = 4
     n_train: int = 512
     n_val: int = 512
-    common_val: bool = False  # size-independent val pool (dataset-size series)
-    task: str = "copy"  # "copy" | "modadd"
-    modulus: int = 11  # modadd: value-token count; vocab is modulus + PLUS + EQ
-    train_frac: float | None = None  # modadd: fraction of the ordered pair-pool
+    common_val: bool = False
+    task: str = "copy"
+    modulus: int = 11
+    train_frac: float | None = None
+    holdout_operand_min: int | None = None
     d_model: int = 128
     n_heads: int = 4
     n_layers: int = 2
@@ -31,20 +42,23 @@ class Config:
     dropout: float = 0.0
     lr: float = 1e-3
     weight_decay: float = 0.0
+    loss: str = "full"
     batch_size: int = 32
     steps: int = 500
     eval_every: int = 25
     seed: int = 0
     device: str = "auto"
 
+    @property
+    def is_modular(self) -> bool:
+        """True for the modular-arithmetic family (operation selected by `task`)."""
+        return self.task in MODULAR_TASKS
+
     def __post_init__(self) -> None:
         if self.train_frac is not None:
-            # Checked here, before deriving, so a bad train_frac fails as a train_frac
-            # error rather than as a downstream int() crash or a confusing n_train message.
-            if self.task != "modadd":
-                raise ValueError(
-                    "train_frac is modadd-only (the mod-arith pair-pool knob)"
-                )
+            # Checked before deriving, so a bad train_frac fails here, not downstream.
+            if self.task not in MODULAR_TASKS:
+                raise ValueError("train_frac is modular-task only (the pair-pool knob)")
 
             if isinstance(self.train_frac, bool) or not isinstance(
                 self.train_frac, (int, float)
@@ -54,9 +68,7 @@ class Config:
             if not 0.0 < self.train_frac < 1.0:
                 raise ValueError("train_frac must be in (0, 1)")
 
-            # Modadd grokking knob: fraction of the ordered pair-pool. Derived here (not in
-            # main()) so the sweep runner and the child derive identically - and therefore
-            # hash identically, which the registry's hash_match rule depends on.
+            # Derived here so runner and child hash identically (needs here: hash_match).
             n_train = int(self.train_frac * self.modulus * self.modulus)
 
             if n_train < 1:
@@ -64,6 +76,26 @@ class Config:
 
             self.n_train = n_train
             self.n_val = self.modulus * self.modulus - n_train
+
+        if self.holdout_operand_min is not None:
+            k = self.holdout_operand_min
+
+            if self.task not in MODULAR_TASKS:
+                raise ValueError("holdout_operand_min is modular-task only")
+
+            if self.train_frac is not None:
+                raise ValueError(
+                    "holdout_operand_min and train_frac are mutually exclusive"
+                )
+
+            if isinstance(k, bool) or not isinstance(k, int):
+                raise TypeError(f"holdout_operand_min must be an int, got {k!r}")
+
+            if not 1 < k < self.modulus:
+                raise ValueError("holdout_operand_min must satisfy 1 < k < modulus")
+
+            self.n_train = k * self.modulus
+            self.n_val = (self.modulus - k) * self.modulus
 
         self.validate()
 
@@ -98,15 +130,49 @@ class Config:
             ):
                 raise TypeError(f"{name} must be a number, got {getattr(self, name)!r}")
 
-        if self.task not in ("copy", "modadd"):
-            raise ValueError(f"unknown task: {self.task!r} (expected copy|modadd)")
+        if not isinstance(self.common_val, bool):
+            raise TypeError(f"common_val must be a bool, got {self.common_val!r}")
 
-        # train_frac is validated in __post_init__, before it is used to derive
-        # n_train/n_val, so validate() only sees derived (already checked) values.
+        if self.task != "copy" and self.task not in MODULAR_TASKS:
+            raise ValueError(
+                f"unknown task: {self.task!r} (expected copy|{'|'.join(MODULAR_TASKS)})"
+            )
+
+        if self.loss not in ("full", "answer"):
+            raise ValueError(f"unknown loss: {self.loss!r} (expected full|answer)")
+
+        if self.train_frac is not None:
+            try:
+                stale = (
+                    isinstance(self.train_frac, bool)
+                    or not isinstance(self.train_frac, (int, float))
+                    or not _is_finite_number(self.train_frac)
+                    or not 0.0 < self.train_frac < 1.0
+                    or self.n_train
+                    != int(self.train_frac * self.modulus * self.modulus)
+                )
+            except (ValueError, OverflowError, TypeError):
+                stale = True
+
+            if stale:
+                raise ValueError(
+                    "n_train is stale: derive via load_config/dataclasses.replace, "
+                    "not attribute assignment"
+                )
+
+        if self.holdout_operand_min is not None and self.n_train != (
+            self.holdout_operand_min * self.modulus
+        ):
+            raise ValueError(
+                "n_train is stale: derive via load_config/dataclasses.replace, "
+                "not attribute assignment"
+            )
+
+        for name in int_fields:
+            if name != "seed" and getattr(self, name) <= 0:
+                raise ValueError(f"{name} must be positive")
+
         if self.task == "copy":
-            # period is the copy task's repeated-token length; under modadd it only
-            # anchors the accuracy window (period == seq_len - 1), so these two rules
-            # are copy-only.
             if self.period >= self.seq_len:
                 raise ValueError(
                     "period must be less than seq_len (accuracy window is empty)"
@@ -118,35 +184,26 @@ class Config:
         if self.d_model % self.n_heads != 0:
             raise ValueError("d_model must be divisible by n_heads")
 
-        if not 0.0 <= self.dropout < 1.0:
+        if not _is_finite_number(self.dropout) or not 0.0 <= self.dropout < 1.0:
             raise ValueError("dropout must be in [0, 1)")
 
-        if self.task == "modadd":
-            # pins the answer position, so "val_acc IS answer accuracy" is enforced
+        if self.task in MODULAR_TASKS:
             if self.seq_len != 5:
-                raise ValueError("modadd requires seq_len == 5")
+                raise ValueError(f"{self.task} requires seq_len == 5")
 
             if self.vocab_size != self.modulus + 2:
-                raise ValueError("modadd requires vocab_size == modulus + 2")
+                raise ValueError(f"{self.task} requires vocab_size == modulus + 2")
 
             if self.period != self.seq_len - 1:
-                raise ValueError("modadd requires period == seq_len - 1")
+                raise ValueError(f"{self.task} requires period == seq_len - 1")
 
-        for name in int_fields:
-            # seed 0 is valid, everything else must be positive
-            if name != "seed" and getattr(self, name) <= 0:
-                raise ValueError(f"{name} must be positive")
-
-        # seed is exempt from the positivity check above (0 is valid) but must still be a
-        # valid numpy seed, or set_seeds raises deep inside training - and a sweep runner
-        # triages exit codes, so it would look like a training crash, not a config error.
         if not 0 <= self.seed < 2**32:
             raise ValueError("seed must be in [0, 2**32)")
 
-        if self.lr <= 0:
+        if not _is_finite_number(self.lr) or self.lr <= 0:
             raise ValueError("lr must be positive")
 
-        if self.weight_decay < 0:
+        if not _is_finite_number(self.weight_decay) or self.weight_decay < 0:
             raise ValueError("weight_decay must be non-negative")
 
 
@@ -173,6 +230,11 @@ def config_hash(cfg: Config) -> str:
     return hashlib.sha1(payload.encode()).hexdigest()[:12]
 
 
+def pin_threads() -> None:
+    """One thread per process. Thread count changes summation order and low digits, and 1 thread is fastest here."""
+    torch.set_num_threads(1)
+
+
 def set_seeds(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
@@ -181,14 +243,13 @@ def set_seeds(seed: int) -> None:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-    # warn_only: a few ops have no deterministic implementation, so warn rather than crash
+    pin_threads()
     torch.use_deterministic_algorithms(True, warn_only=True)
 
 
 def get_device(pref: str = "auto") -> torch.device:
     if pref == "auto":
-        # "auto" resolves to CPU: it is the canonical, bit-exact, CI-compatible backend.
-        # MPS is opt-in (--device mps)
+        # auto is CPU: the canonical bit-exact CI backend. MPS stays opt-in.
         return torch.device("cpu")
 
     if pref in ("cpu", "mps"):

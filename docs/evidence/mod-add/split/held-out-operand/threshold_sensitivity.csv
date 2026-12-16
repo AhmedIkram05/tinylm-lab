@@ -1,0 +1,9 @@
+kind,holdout_operand_min,config,value,n_runs,n_true,rate
+generalised_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.8,10,4,0.4
+generalised_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.85,10,2,0.2
+generalised_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.9,10,0,0.0
+generalised_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.95,10,0,0.0
+generalised_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.99,10,0,0.0
+delayed_low_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.3,10,0,0.0
+delayed_low_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.5,10,0,0.0
+delayed_low_bar,73,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0.7,10,0,0.0

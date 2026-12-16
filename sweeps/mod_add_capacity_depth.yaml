@@ -1,0 +1,6 @@
+# Exclude the 1-layer point from the capacity trend. It is the bound case.
+entries:
+  - {config: configs/mod-add/p-97/capacity/depth/n-layers-1_train-frac-0.4.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/mod-add/p-97/train-frac-0.4.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+  - {config: configs/mod-add/p-97/capacity/depth/n-layers-4_train-frac-0.4.yaml, seeds: [0,1,2,3,4,5,6,7,8,9]}
+timeout_s: 3600

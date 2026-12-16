@@ -1,47 +1,65 @@
 # TinyLM Lab
 
-A reproducible experimental framework for studying how miniature Transformer language models learn: synthetic data generation, a configurable tiny Transformer, and a training evaluation pipeline with logged, reproducible metrics.
+A miniature Transformer language model built from scratch on PyTorch primitives, used to study memorisation and generalisation on two synthetic tasks: sequence copying and modular arithmetic.
 
-**Research question:** How do model capacity, dataset size and task difficulty affect memorisation and generalisation in miniature Transformers trained on synthetic sequence-copying and modular-arithmetic tasks?
+**Research question:** How do model capacity, dataset size and task difficulty affect memorisation and generalisation in miniature Transformers on these tasks?
 
 **Sub-question:** Under what conditions does delayed generalisation (grokking) emerge on the modular-arithmetic task?
 
-All three factors in the RQ run as mainline one-factor-at-a-time series, with the grokking sub-question riding the modular-arithmetic thread; sequence copying and modular arithmetic are two task families with their own difficulty controls, not one difficulty scale. [docs/planning/plan.md](docs/planning/plan.md).
+The artefact is a reproducible sweep framework (deterministic configs/splits, seeded training, hash-provenanced registry) with the analysis definitions that register each outcome in `tinylm/rules.py`; attention and counterfactual-twin analyses are exploratory appendices.
 
 Honours project (CS41001), University of Dundee. Supervisor: Dr John Lawrence.
 
 ## Status
 
-**Prototype complete** - tiny Transformer on PyTorch primitives (≈0.4M params), and a minimal end-to-end pipeline (two synthetic tasks → seeded training loop → logged train/val metrics → one command → one plot). Build spec: [docs/planning/prototype-spec.md](docs/planning/prototype-spec.md). `pytest` is green (67 tests), including a CPU bit-exact same-seed reproducibility test.
+Experiments completed (16 Nov 2026). Now writing/consolidating work for the interim report and the eventual final dissertation.
 
-**Tasks:** sequence copying (`configs/copy.yaml`) and modular arithmetic (`configs/modadd.yaml` + `configs/modadd_wd0.yaml`) — sequences `[a, PLUS, b, EQ, (a+b) % modulus]` over 11 value tokens, `train_frac` of the 121 ordered pairs.
+## How to run it
 
-**Reporting:** the bit-exact same-seed guarantee is asserted on CPU, which makes CPU the canonical backend (MPS is faster but nondeterministic, so opt-in only). Held-out patterns share no pattern-to-pattern mapping with training patterns, so flat or rising validation curves are expected and reported as-is.
-
-## Usage
+CPU only, deterministic, no services to configure:
 
 ```bash
-uv run --frozen python -m tinylm.train --config configs/copy.yaml
-# → logs/<run>/metrics.jsonl + learning_curve.png + logs/<run>/eval_positions.jsonl
-#   (per-position arrays have seq_len - 1 entries: 31 for copy, 4 for modadd)
-#   + logs/<run>/eval_examples.jsonl (per-example reproduction + span CE, train
-#   probe and full val) + logs/<run>/model.pt (final checkpoint)
-
-uv run --frozen python -m tinylm.train --config configs/modadd.yaml
-
-uv run --frozen pytest
+uv sync --frozen
 ```
 
-Sweeps: `scripts/sweep.py --sweep <descriptor> --out <dir>` runs one subprocess per
-(config, seed) and writes a `registry.jsonl` that includes failed runs;
-`plot_gap.py` / `plot_trajectory.py` draw the gap-vs-factor and val-acc-vs-step
-figures, and `registry_to_csv.py` writes the CSV evidence.
+**Train one run.** Configs are plain YAML in `configs/` — edit one, or copy it to make a variant:
+
+```bash
+uv run --frozen python -m tinylm.train --config configs/copy/default.yaml
+# add --steps 200 for a smoke test, --seed 3 for another seed, --run-name my-run to choose the output dir
+```
+
+Writes `logs/<run-name>/` (`copy-<timestamp>` by default) containing `metrics.jsonl`, `learning_curve.png`, per-example/per-position sidecars, and the final `model.pt` checkpoint. Modular-arithmetic configs live under `configs/mod-add/p-97/`, organised by sweep arm.
+
+**Run a sweep.** A descriptor in `sweeps/` lists configs × seeds:
+
+```bash
+uv run --frozen python -m tinylm.sweep --sweep sweeps/copy_data_size_n_train_sweep_horizon_3k.yaml \
+  --out logs/sweeps/copy_data_size_n_train_sweep_horizon_3k --jobs 8
+```
+
+Writes one `registry.jsonl` row per run (failures included) with commit/hash provenance. The runner refuses an existing `--out` directory, so a retry needs a new one; `--filter n_train=128` runs a subset.
+
+**Tables and figures from a finished sweep** — one command runs the analysis, tables and figure suite into `docs/evidence/`:
+
+```bash
+uv run --frozen python -m tinylm.bundle logs/sweeps/copy_data_size_n_train_sweep_horizon_3k
+# a sweep varying two factors (e.g. the difficulty ladder) names its table factor:
+#   --x-factor task
+```
+
+**Tests:**
+
+```bash
+uv run --frozen pytest   # includes a bit-exact same-seed CPU reproducibility test
+```
 
 ## Documentation
 
-- [Project log](LOG.md) - meeting and decision record
-- [Whole-project plan](docs/planning/plan.md) - phases, rubric mapping, LSEP, Gantt
-- [Prototype spec](docs/planning/prototype-spec.md) - exactly what the prototype build contains
+- [Whole-project plan](docs/planning/plan.md) — phases and timeline
+- [Experiment plan](docs/planning/experiment-phase.md) · [limitations](docs/planning/limitations.md)
+- [Evidence guide](docs/evidence/README.md) — canonical bundle table
+- [Project log](LOG.md) — meetings and decisions
 
 ## Licence
 

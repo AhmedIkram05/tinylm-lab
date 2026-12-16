@@ -1,0 +1,6 @@
+# Fresh seeds. Identified means percentile at least 98.3333 for at least 2 of 3 targets.
+entries:
+  - {config: configs/copy/twin/leave-one-out_n-train-512.yaml, seeds: [7,0,9]}
+  - {config: configs/copy/twin/leave-one-out_n-train-64.yaml, seeds: [4,7,1]}
+  - {config: configs/mod-add/p-97/twin/leave-one-out_n-train-470.yaml, seeds: [3,9,2]}
+timeout_s: 3600

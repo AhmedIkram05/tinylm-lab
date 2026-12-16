@@ -1,15 +1,14 @@
-"""A tiny causal Transformer LM written on PyTorch primitives.
+"""Tiny causal Transformer on PyTorch primitives.
 
-Architecture per prototype spec: sinusoidal PE (zero params), scaled token
-embeddings, pre-LN residual blocks, hand-written causal multi-head attention
-with optional dropout on the attention weights only, and a weight-tied output
-head. Init is pinned: embeddings/head ~ N(0, 0.02); Linear layers keep the
-PyTorch default (kaiming_uniform). GELU is exact (approximate='none').
+Sinusoidal PE (no params), scaled embeddings, pre-LN blocks, causal attention
+(dropout on weights only), tied head. Embeddings/head init N(0, 0.02); Linear
+layers keep PyTorch defaults. GELU exact.
 """
 
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import torch
 from torch import nn
@@ -19,12 +18,12 @@ from .utils import Config
 
 def sinusoidal_pe(seq_len: int, d_model: int) -> torch.Tensor:
     """Fixed sinusoidal positional encoding, Vaswani's formula. Returns (seq_len, d_model)."""
+
     pe = torch.zeros(seq_len, d_model)
     pos = torch.arange(seq_len, dtype=torch.float32).unsqueeze(1)
     two_i = torch.arange(0, d_model, 2, dtype=torch.float32)
     div = torch.exp(two_i * (-math.log(10000.0) / d_model))
     pe[:, 0::2] = torch.sin(pos * div)
-    # odd d_model: the cos half has one fewer column, so trim div to match
     pe[:, 1::2] = torch.cos(pos * div[: pe[:, 1::2].shape[1]])
 
     return pe
@@ -54,7 +53,6 @@ class CausalSelfAttention(nn.Module):
 
         att = (q @ k.transpose(-2, -1)) / math.sqrt(self.head_dim)  # (B, H, T, T)
 
-        # Causal mask: a position may attend only to itself and earlier positions.
         causal = torch.ones(T, T, dtype=torch.bool, device=x.device).tril()
         att = att.masked_fill(~causal, float("-inf"))
         att = torch.softmax(att, dim=-1)
@@ -109,7 +107,7 @@ class TinyLM(nn.Module):
         self.pe: torch.Tensor
         self.register_buffer(
             "pe", sinusoidal_pe(cfg.seq_len, cfg.d_model), persistent=False
-        )  # (seq_len, d_model), zero params
+        )
         self.blocks = nn.ModuleList(
             [
                 Block(cfg.d_model, cfg.n_heads, cfg.d_ff, cfg.dropout)
@@ -118,18 +116,15 @@ class TinyLM(nn.Module):
         )
         self.ln_f = nn.LayerNorm(cfg.d_model)
         self.head = nn.Linear(cfg.d_model, cfg.vocab_size, bias=False)
-        self.head.weight = self.token_emb.weight  # tied
+        self.head.weight = self.token_emb.weight
 
         nn.init.normal_(self.token_emb.weight, 0.0, 0.02)
-        # All Linear layers keep the PyTorch default init (kaiming_uniform).
 
     def forward(
         self, x: torch.Tensor, return_attention: bool = False
     ) -> torch.Tensor | tuple[torch.Tensor, list[torch.Tensor]]:
         """Return next-token logits, or (logits, attentions) for every layer."""
-        x = self.token_emb(x) * math.sqrt(
-            self.cfg.d_model
-        )  # scale before adding PE (Vaswani)
+        x = self.token_emb(x) * math.sqrt(self.cfg.d_model)
 
         x = x + self.pe[: x.shape[1]]
         attentions: list[torch.Tensor] = []
@@ -147,3 +142,17 @@ class TinyLM(nn.Module):
 
     def num_parameters(self) -> int:
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
+
+
+def load_run_state(run_dir: Path) -> dict[str, torch.Tensor]:
+    """The saved ``state_dict`` of a run (CPU tensors), as `tinylm.train` writes it."""
+    return torch.load(run_dir / "model.pt", map_location="cpu")
+
+
+def load_checkpoint(cfg: Config, run_dir: Path) -> TinyLM:
+    """Load a run's checkpoint into a fresh ``TinyLM``, in eval mode."""
+    model = TinyLM(cfg)
+    model.load_state_dict(load_run_state(run_dir))
+    model.eval()
+
+    return model

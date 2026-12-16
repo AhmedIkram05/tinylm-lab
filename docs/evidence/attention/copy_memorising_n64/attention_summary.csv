@@ -1,0 +1,9 @@
+task,config,seed,run_dir,n_examples,sample_seed,layer,head,entropy,diagonal_mass,prev_token_mass,first_token_mass,answer_to_a,answer_to_b
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,0,0,0.6418598294258118,0.07705827057361603,0.059847574681043625,0.09520271420478821,,
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,0,1,0.7980568408966064,0.05919266492128372,0.09583136439323425,0.06884444504976273,,
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,0,2,0.5569618344306946,0.05134864151477814,0.09339123964309692,0.06299945712089539,,
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,0,3,1.347578525543213,0.07001739740371704,0.09651748836040497,0.15073668956756592,,
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,1,0,0.8750110864639282,0.06618189811706543,0.06078098714351654,0.19559086859226227,,
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,1,1,0.7977297306060791,0.04890729486942291,0.08565045893192291,0.2554512023925781,,
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,1,2,0.5524134635925293,0.05309944599866867,0.04772316291928291,0.2802738547325134,,
+copy,configs/copy/data-size/n-train-64.yaml,0,/Users/ahmedikram/tinylm-lab/logs/copy-capacity-width-n64-copy_ntrain064-s0,64,0,1,3,0.49646466970443726,0.05200492590665817,0.03330839052796364,0.25084659457206726,,

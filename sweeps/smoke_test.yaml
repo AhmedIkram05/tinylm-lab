@@ -1,0 +1,8 @@
+# The does_not_exist.yaml path is intentional. It tests the failure path.
+entries:
+  - config: configs/copy/data-size/n-train-64.yaml
+    seeds: [0, 1]
+  - config: configs/does_not_exist.yaml
+    seeds: [0]
+steps_override: 50
+timeout_s: 120

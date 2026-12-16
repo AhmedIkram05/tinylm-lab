@@ -1,0 +1,4 @@
+d_model,n_runs,n_configs,mixed_configs,n_transitioned,proportion,ci_low,ci_high,n_censored,n_onset_observed,median_onset,verdict,n_delayed,proportion_delayed,ci_low_delayed,ci_high_delayed,n_delayed_observed,median_delayed_onset,n_immediate,n_unresolved,n_transient,n_never,n_no_train_saturation
+64,10,1,False,10,1.0,0.6915028921812363,1.0,0,10,7300.0,groks,10,1.0,0.6915028921812363,1.0,10,7300.0,0,0,0,0,0
+128,10,1,False,10,1.0,0.6915028921812363,1.0,0,10,5750.0,groks,10,1.0,0.6915028921812363,1.0,10,5750.0,0,0,0,0,0
+256,10,1,False,9,0.9,0.5549838829718006,0.9974714214555382,1,9,7900,groks,9,0.9,0.5549838829718006,0.9974714214555382,9,7900,0,0,0,1,0

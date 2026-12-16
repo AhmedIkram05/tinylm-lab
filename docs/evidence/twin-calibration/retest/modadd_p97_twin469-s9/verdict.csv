@@ -1,0 +1,2 @@
+base_config,twin_config,seed,target,base_ce,twin_ce,delta_ce,null_max,null_n,null_p50,null_p95,null_p99,target_percentile,memorised,memorised_percentile
+configs/mod-add/p-97/train-frac-0.05.yaml,configs/mod-add/p-97/twin/leave-one-out_n-train-470.yaml,9,"(9, 86)",0.00021550717065110803,11.351759910583496,11.351544403412845,14.590155124664307,8939,1.0800962448120117,6.878037720918655,9.113377094268799,99.83219599507775,False,True

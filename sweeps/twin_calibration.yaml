@@ -1,0 +1,6 @@
+# The modadd base is the non-grokking floor, not the grokked centre.
+entries:
+  - {config: configs/copy/twin/leave-one-out_n-train-512.yaml, seeds: [3,4,8]}
+  - {config: configs/copy/twin/leave-one-out_n-train-64.yaml, seeds: [2,5,9]}
+  - {config: configs/mod-add/p-97/twin/leave-one-out_n-train-470.yaml, seeds: [0,4,5]}
+timeout_s: 3600

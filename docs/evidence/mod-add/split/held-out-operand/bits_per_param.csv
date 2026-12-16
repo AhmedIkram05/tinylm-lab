@@ -1,0 +1,11 @@
+run_id,config,seed,holdout_operand_min,memorised_pairs,bits_total,params,bits_per_param
+modadd-structured-split-modadd_p97_holdout73-s0,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,0,73,7081,46733.98283552705,409472,0.11413230412708818
+modadd-structured-split-modadd_p97_holdout73-s1,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,1,73,7081,46733.98283552705,409472,0.11413230412708818
+modadd-structured-split-modadd_p97_holdout73-s2,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,2,73,7081,46733.98283552705,409472,0.11413230412708818
+modadd-structured-split-modadd_p97_holdout73-s3,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,3,73,7081,46733.98283552705,409472,0.11413230412708818
+modadd-structured-split-modadd_p97_holdout73-s4,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,4,73,6362,41988.645501994506,409472,0.1025433863658431
+modadd-structured-split-modadd_p97_holdout73-s5,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,5,73,7081,46733.98283552705,409472,0.11413230412708818
+modadd-structured-split-modadd_p97_holdout73-s6,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,6,73,387,2554.1662699264184,409472,0.006237706778305765
+modadd-structured-split-modadd_p97_holdout73-s7,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,7,73,7081,46733.98283552705,409472,0.11413230412708818
+modadd-structured-split-modadd_p97_holdout73-s8,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,8,73,7081,46733.98283552705,409472,0.11413230412708818
+modadd-structured-split-modadd_p97_holdout73-s9,configs/mod-add/p-97/split/held-out-operand-threshold-73.yaml,9,73,7081,46733.98283552705,409472,0.11413230412708818

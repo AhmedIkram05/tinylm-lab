@@ -1,0 +1,11 @@
+seed,target,base_span_ce,reproduced,run_dir
+0,"(92, 14)",0.0001497156627010554,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s0
+1,"(77, 7)",0.0006466205231845379,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s1
+2,"(83, 34)",0.0003234816831536591,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s2
+3,"(15, 61)",0.00016807096835691482,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s3
+4,"(37, 27)",8.296622399939224e-05,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s4
+5,"(38, 9)",0.00010966652916977182,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s5
+6,"(1, 81)",0.0025021694600582123,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s6
+7,"(44, 33)",0.0006130246329121292,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s7
+8,"(66, 77)",0.001989767886698246,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s8
+9,"(9, 86)",0.00021550717065110803,1,logs/modadd-trainfrac-v2-modadd_p97_trainfrac0.05-s9
